@@ -26,7 +26,7 @@ pub fn parse_rope(rope: &Rope, old_tree: Option<&Tree>) -> Tree {
     parser()
         .lock()
         .unwrap()
-        .parse_with(
+        .parse_with_options(
             &mut |byte: usize, _pos: Point| -> &[u8] {
                 if let Some((text, byte_idx, _, _)) = rope.get_chunk_at_byte(byte) {
                     let start = byte - byte_idx;
@@ -36,6 +36,7 @@ pub fn parse_rope(rope: &Rope, old_tree: Option<&Tree>) -> Tree {
                 }
             },
             old_tree,
+            None,
         )
         .unwrap()
 }

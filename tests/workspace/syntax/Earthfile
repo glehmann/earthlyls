@@ -5,3 +5,4 @@ foo:
   auie # broken command
   RUN echo ${auie blah
   BUILD --build-arg foo=bar +bar
+  ARG --description="the name" name

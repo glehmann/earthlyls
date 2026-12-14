@@ -2,7 +2,7 @@ use std::{cmp::Ordering, collections::HashMap, sync::OnceLock};
 
 use maplit::hashmap;
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
-use tree_sitter::{Query, QueryCursor};
+use tree_sitter::{Query, QueryCursor, StreamingIterator};
 
 use crate::{
     backend::Backend,
@@ -93,25 +93,25 @@ pub fn compute_semantic_tokens(
     }
     let mut overlapping = Vec::new();
     // get the tokens from the earthfile tree
-    let matches = query_cursor.matches(
+    let mut matches = query_cursor.matches(
         earthfile_highlight_query(),
         doc.tree.root_node(),
         RopeProvider(doc.rope.slice(..)),
     );
-    for m in matches {
-        for c in m.captures {
+    while let Some(m) = matches.next() {
+        for c in m.captures() {
             overlapping.push((c.node.range().to_lsp_range(), capture_to_token_idx()[&c.index]))
         }
     }
     // get the tokens from the bash trees
     for tree in doc.bash_trees.iter().by_ref() {
-        let matches = query_cursor.matches(
+        let mut matches = query_cursor.matches(
             bash_highlight_query(),
             tree.root_node(),
             RopeProvider(doc.rope.slice(..)),
         );
-        for m in matches {
-            for c in m.captures {
+        while let Some(m) = matches.next() {
+            for c in m.captures() {
                 overlapping
                     .push((c.node.range().to_lsp_range(), bash_capture_to_token_idx()[&c.index]))
             }

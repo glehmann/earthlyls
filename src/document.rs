@@ -2,7 +2,7 @@ use std::sync::OnceLock;
 
 use ropey::Rope;
 use tower_lsp::lsp_types::{Diagnostic, Range};
-use tree_sitter::{InputEdit, Node, Point, Query, QueryCursor, Tree};
+use tree_sitter::{InputEdit, Node, Point, Query, QueryCursor, StreamingIterator, Tree};
 
 use crate::util::RopeProvider;
 
@@ -119,11 +119,11 @@ impl Document {
 
     pub fn captures<'doc>(&'doc self, query: &Query) -> Vec<Node<'doc>> {
         let mut query_cursor = QueryCursor::new();
-        let captures =
+        let mut captures =
             query_cursor.captures(query, self.tree.root_node(), RopeProvider(self.rope.slice(..)));
         let mut res: Vec<Node<'doc>> = Vec::new();
-        for (m, _) in captures {
-            for c in m.captures {
+        while let Some((m, _)) = captures.next() {
+            for c in m.captures() {
                 res.push(c.node);
             }
         }
@@ -134,10 +134,10 @@ impl Document {
         let mut query_cursor = QueryCursor::new();
         let mut res: Vec<Node<'doc>> = Vec::new();
         for tree in self.bash_trees.iter() {
-            let captures =
+            let mut captures =
                 query_cursor.captures(query, tree.root_node(), RopeProvider(self.rope.slice(..)));
-            for (m, _) in captures {
-                for c in m.captures {
+            while let Some((m, _)) = captures.next() {
+                for c in m.captures() {
                     res.push(c.node);
                 }
             }

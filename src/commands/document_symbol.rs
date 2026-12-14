@@ -2,7 +2,7 @@
 use std::sync::OnceLock;
 
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
-use tree_sitter::{Node, Query, QueryCursor};
+use tree_sitter::{Node, Query, QueryCursor, StreamingIterator};
 
 use crate::{
     backend::Backend,
@@ -26,10 +26,10 @@ pub fn symbols(uri: &Url, doc: &Document) -> Vec<SymbolInformation> {
     let symbol_idx = query.capture_index_for_name("symbol").unwrap();
     let mut cursor = QueryCursor::new();
 
-    let matches = cursor.matches(query, doc.tree.root_node(), RopeProvider(doc.rope.slice(..)));
+    let mut matches = cursor.matches(query, doc.tree.root_node(), RopeProvider(doc.rope.slice(..)));
     let mut res = Vec::new();
-    for m in matches {
-        let Some(symbol_capture) = m.captures.iter().find(|c| c.index == symbol_idx) else {
+    while let Some(m) = matches.next() {
+        let Some(symbol_capture) = m.captures().iter().find(|c| c.index == symbol_idx) else {
             continue;
         };
         let name = doc.node_content(symbol_capture.node);

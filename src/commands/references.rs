@@ -2,7 +2,7 @@ use std::sync::OnceLock;
 
 use clean_path::Clean;
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
-use tree_sitter::{Point, Query, QueryCursor};
+use tree_sitter::{Point, Query, QueryCursor, StreamingIterator};
 
 use crate::{
     backend::Backend,
@@ -27,20 +27,21 @@ pub fn references(backend: &Backend, params: ReferenceParams) -> Result<Option<V
     for item in backend.docs.iter() {
         let other_uri = item.key();
         let other_doc = item.value();
-        let matches = query_cursor.matches(
+        let mut matches = query_cursor.matches(
             query,
             other_doc.tree.root_node(),
             RopeProvider(other_doc.rope.slice(..)),
         );
-        for m in matches {
+        while let Some(m) = matches.next() {
             // extract the target name from the capture
-            let Some(name_capture) = m.captures.iter().find(|c| c.index == target_name_idx) else {
+            let Some(name_capture) = m.captures().iter().find(|c| c.index == target_name_idx)
+            else {
                 continue;
             };
             let ref_name = other_doc.node_content(name_capture.node);
 
             // extract the earthfile uri
-            let earthfile_capture = m.captures.iter().find(|c| c.index == target_earthfile_idx);
+            let earthfile_capture = m.captures().iter().find(|c| c.index == target_earthfile_idx);
             let earthfile_ref = if let Some(earthfile_capture) = earthfile_capture {
                 other_doc.node_content(earthfile_capture.node)
             } else {
@@ -50,7 +51,7 @@ pub fn references(backend: &Backend, params: ReferenceParams) -> Result<Option<V
                 && ref_name == target_name
             {
                 let range =
-                    if let Some(ref_capture) = m.captures.iter().find(|c| c.index == ref_idx) {
+                    if let Some(ref_capture) = m.captures().iter().find(|c| c.index == ref_idx) {
                         ref_capture.node.range()
                     } else {
                         name_capture.node.range()
@@ -91,13 +92,13 @@ fn get_target(backend: &Backend, params: &ReferenceParams) -> Result<Option<(Url
     };
 
     // extract the target name from the capture
-    let Some(name_capture) = m.captures.iter().find(|c| c.index == target_name_idx) else {
+    let Some(name_capture) = m.captures().iter().find(|c| c.index == target_name_idx) else {
         return Ok(None);
     };
     let target_name = doc.node_content(name_capture.node);
 
     // extract the earthfile uri
-    let earthfile_capture = m.captures.iter().find(|c| c.index == target_earthfile_idx);
+    let earthfile_capture = m.captures().iter().find(|c| c.index == target_earthfile_idx);
     let target_uri = if let Some(earthfile_capture) = earthfile_capture {
         let earthfile = doc.node_content(earthfile_capture.node);
         let path =
