@@ -2,8 +2,8 @@
 
 #### Synopsis
 
-* `ENTRYPOINT ["executable", "arg1", "arg2"]` (exec form)
-* `ENTRYPOINT command arg1 arg2` (shell form)
+- `ENTRYPOINT ["executable", "arg1", "arg2"]` (exec form)
+- `ENTRYPOINT command arg1 arg2` (shell form)
 
 #### Description
 

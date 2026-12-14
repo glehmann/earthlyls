@@ -1,13 +1,15 @@
 ## TRY (experimental)
 
 {% hint style='info' %}
+
 ##### Note
+
 The `TRY` command is currently incomplete and has experimental status. To use this feature, it must be enabled via `VERSION --try 0.8`.
 {% endhint %}
 
 #### Synopsis
 
-* ```
+- ```
   TRY
     <try-block>
   FINALLY

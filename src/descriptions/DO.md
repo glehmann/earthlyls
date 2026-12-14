@@ -2,7 +2,7 @@
 
 #### Synopsis
 
-* `DO [--allow-privileged] <function-ref> [--<build-arg-key>=<build-arg-value>...]`
+- `DO [--allow-privileged] <function-ref> [--<build-arg-key>=<build-arg-value>...]`
 
 #### Description
 

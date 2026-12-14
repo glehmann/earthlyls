@@ -2,7 +2,7 @@
 
 #### Synopsis
 
-* `WORKDIR <path-to-dir>`
+- `WORKDIR <path-to-dir>`
 
 #### Description
 

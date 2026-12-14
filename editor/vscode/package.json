@@ -1,7 +1,7 @@
 {
 	"name": "earthlyls",
-	"displayName": "Earthly Language Server",
-	"description": "A fast language server for earthly",
+	"displayName": "Earthbuild/Earthly Language Server",
+	"description": "A fast language server for earthbuild and earthly",
 	"icon": "logo.png",
 	"author": "Gaëtan Lehmann",
 	"license": "MIT",

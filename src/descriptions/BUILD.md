@@ -2,26 +2,30 @@
 
 #### Synopsis
 
-* `BUILD [options...] <target-ref> [--<build-arg-name>=<build-arg-value>...]`
+- `BUILD [options...] <target-ref> [--<build-arg-name>=<build-arg-value>...]`
 
 #### Description
 
-The command `BUILD` instructs Earthly to additionally invoke the build of the target referenced by `<target-ref>`, where `<target-ref>` follows the rules defined by [target referencing](../guides/importing.md#target-reference). The invocation will mark any images, or artifacts saved by the referenced target for local output (assuming local output is enabled), and any push commands issued by the referenced target for pushing (assuming pushing is enabled).
+The command `BUILD` instructs EarthBuild to additionally invoke the build of the target referenced by `<target-ref>`, where `<target-ref>` follows the rules defined by [target referencing](../guides/importing.md#target-reference). The invocation will mark any images, or artifacts saved by the referenced target for local output (assuming local output is enabled), and any push commands issued by the referenced target for pushing (assuming pushing is enabled).
 
 Multiple `BUILD` commands issued one after the other will be executed in parallel if the referenced targets don't depend on each other.
 
 {% hint style='info' %}
+
 ##### What is being output and pushed
 
-In Earthly v0.6+, what is being output and pushed is determined either by the main target being invoked on the command-line directly, or by targets directly connected to it via a chain of `BUILD` calls. Other ways to reference a target, such as `FROM`, `COPY`, `WITH DOCKER --load` etc, do not contribute to the final set of outputs or pushes.
+In EarthBuild v0.6+, what is being output and pushed is determined either by the main target being invoked on the command-line directly, or by targets directly connected to it via a chain of `BUILD` calls. Other ways to reference a target, such as `FROM`, `COPY`, `WITH DOCKER --load` etc, do not contribute to the final set of outputs or pushes.
 
 If you are referencing a target via some other command, such as `COPY` and you would like for the outputs or pushes to be included, you can issue an equivalent `BUILD` command in addition to the `COPY`. For example
 
 {% hint style='info' %}
+
 ##### Globbing
+
 A <target-ref> may also include a glob expression.
 This is useful in order to invoke multiple targets that may exist in different Earthfiles in the filesystem, in a single `BUILD` command.
 For example, consider the following filesystem:
+
 ```bash
 services
 ├── Earthfile
@@ -35,6 +39,7 @@ services
 
 where a `+compile` target is defined in services1/Earthfile, services2/Earthfile and services3/Earthfile.
 The command `BUILD ./services/*+compile .` is equivalent to:
+
 ```Earthfile
     BUILD ./services/service1+compile
     BUILD ./services/service2+compile
@@ -103,9 +108,9 @@ build-all-platforms:
 
 For more information see the [multi-platform guide](../guides/multi-platform.md).
 
-##### `--auto-skip` (*beta*)
+##### `--auto-skip` (_beta_)
 
-Instructs Earthly to skip the build of the target if the target's dependencies have not changed from a previous successful build. For more information on how to use this feature, see the [auto-skip section of the caching in Earthfiles guide](../caching/caching-in-earthfiles.md#auto-skip).
+Instructs EarthBuild to skip the build of the target if the target's dependencies have not changed from a previous successful build. For more information on how to use this feature, see the [auto-skip section of the caching in Earthfiles guide](../caching/caching-in-earthfiles.md#auto-skip).
 
 ##### `--allow-privileged`
 

@@ -2,23 +2,26 @@
 
 #### Synopsis
 
-* `COPY [options...] <src>... <dest>` (classical form)
-* `COPY [options...] <src-artifact>... <dest>` (artifact form)
-* `COPY [options...] (<src-artifact> --<build-arg-key>=<build-arg-value>...) <dest>` (artifact form with build args)
+- `COPY [options...] <src>... <dest>` (classical form)
+- `COPY [options...] <src-artifact>... <dest>` (artifact form)
+- `COPY [options...] (<src-artifact> --<build-arg-key>=<build-arg-value>...) <dest>` (artifact form with build args)
 
 #### Description
 
 The command `COPY` allows copying of files and directories between different contexts.
 
-The command may take a couple of possible forms. In the *classical form*, `COPY` copies files and directories from the build context into the build environment - in this form, it works similarly to the [Dockerfile `COPY` command](https://docs.docker.com/engine/reference/builder/#copy). In the *artifact form*, `COPY` copies files or directories (also known as "artifacts" in this context) from the artifact environment of other build targets into the build environment of the current target. Either form allows the use of wildcards for the sources.
+The command may take a couple of possible forms. In the _classical form_, `COPY` copies files and directories from the build context into the build environment - in this form, it works similarly to the [Dockerfile `COPY` command](https://docs.docker.com/engine/reference/builder/#copy). In the _artifact form_, `COPY` copies files or directories (also known as "artifacts" in this context) from the artifact environment of other build targets into the build environment of the current target. Either form allows the use of wildcards for the sources.
 
 The parameter `<src-artifact>` is an [artifact reference](../guides/importing.md#artifact-reference) and is generally of the form `<target-ref>/<artifact-path>`, where `<target-ref>` is the reference to the target which needs to be built in order to yield the artifact and `<artifact-path>` is the path within the artifact environment of the target, where the file or directory is located. The `<artifact-path>` may also be a wildcard.
 
 {% hint style='info' %}
+
 ##### Globbing
+
 A target reference in a <src-artifact> may also include a glob expression.
 This is useful in order to invoke multiple targets that may exist in different Earthfiles in the filesystem, in a single `COPY` command.
 For example, consider the following filesystem:
+
 ```bash
 services
 ├── Earthfile
@@ -32,6 +35,7 @@ services
 
 where a `+mocks` target is defined in services1/Earthfile, services2/Earthfile and services3/Earthfile.
 The command `COPY ./services/*+mocks .` is equivalent to:
+
 ```Earthfile
     COPY ./services/service1+mocks .
     COPY ./services/service2+mocks .
@@ -52,13 +56,15 @@ Multiple `COPY` commands issued one after the other will build the referenced ta
 
 The classical form of the `COPY` command differs from Dockerfiles in three cases:
 
-* URL sources are not yet supported.
-* Absolute paths are not supported - sources in the current directory cannot be referenced with a leading `/`
-* The Earthly `COPY` is a classical `COPY --link`. It uses layer merging for the copy operations.
+- URL sources are not yet supported.
+- Absolute paths are not supported - sources in the current directory cannot be referenced with a leading `/`
+- The EarthBuild `COPY` is a classical `COPY --link`. It uses layer merging for the copy operations.
 
 {% hint style='info' %}
+
 ##### Note
-To prevent Earthly from copying unwanted files, you may specify file patterns to be excluded from the build context using an [`.earthlyignore`](./earthlyignore.md) file. This file has the same syntax as a [`.dockerignore` file](https://docs.docker.com/engine/reference/builder/#dockerignore-file).
+
+To prevent EarthBuild from copying unwanted files, you may specify file patterns to be excluded from the build context using an [`.earthignore`](./earthignore.md) file. This file has the same syntax as a [`.dockerignore` file](https://docs.docker.com/engine/reference/builder/#dockerignore-file).
 {% endhint %}
 
 #### Options
@@ -91,23 +97,23 @@ COPY (+target1/artifact --arg1=foo --arg2=bar) ./dest/path
 
 ##### `--keep-ts`
 
-Instructs Earthly to not overwrite the file creation timestamps with a constant.
+Instructs EarthBuild to not overwrite the file creation timestamps with a constant.
 
 ##### `--keep-own`
 
-Instructs Earthly to keep file ownership information. This applies only to the *artifact form* and has no effect otherwise.
+Instructs EarthBuild to keep file ownership information. This applies only to the _artifact form_ and has no effect otherwise.
 
 ##### `--chmod <octal-format>`
 
-Instructs Earthly to change the file permissions of the copied files. The `<chmod>` needs to be in octal format, e.g. `--chmod 0755` or `--chmod 755`.
+Instructs EarthBuild to change the file permissions of the copied files. The `<chmod>` needs to be in octal format, e.g. `--chmod 0755` or `--chmod 755`.
 
 {% hint style='info' %}
-Note that you must include the flag in the corresponding `SAVE ARTIFACT --keep-own ...` command, if using *artifact form*.
+Note that you must include the flag in the corresponding `SAVE ARTIFACT --keep-own ...` command, if using _artifact form_.
 {% endhint %}
 
 ##### `--if-exists`
 
-Only copy source if it exists; if it does not exist, earthly will simply ignore the COPY command and won't treat any missing sources as failures.
+Only copy source if it exists; if it does not exist, earth will simply ignore the COPY command and won't treat any missing sources as failures.
 
 ##### `--symlink-no-follow`
 
@@ -125,7 +131,7 @@ consumer:
 
 ##### `--from`
 
-Although this option is present in classical Dockerfile syntax, it is not supported by Earthfiles. You may instead use a combination of `SAVE ARTIFACT` and `COPY` *artifact form* commands to achieve similar effects. For example, the following Dockerfile
+Although this option is present in classical Dockerfile syntax, it is not supported by Earthfiles. You may instead use a combination of `SAVE ARTIFACT` and `COPY` _artifact form_ commands to achieve similar effects. For example, the following Dockerfile
 
 ```Dockerfile
 # Dockerfile
@@ -146,7 +152,7 @@ final-target:
 
 ##### `--platform <platform>`
 
-In *artifact form*, it specifies the platform to build the artifact on.
+In _artifact form_, it specifies the platform to build the artifact on.
 
 For more information see the [multi-platform guide](../guides/multi-platform.md).
 
@@ -203,7 +209,7 @@ Parentheses are required when passing build-args:
 
 ```
 FROM alpine:3.18
-RUN apk add coreutils # required for base32 binary
+RUN apk add --no-cache coreutils # required for base32 binary
 dummy-target:
     ARG encoder="base64"
     RUN echo hello | $encoder > encoded-data
@@ -213,5 +219,5 @@ example:
     RUN cat encoded-data | base32 -d
 ```
 
-For detailed examples demonstrating how other scenarios may function, please see our [test suite](https://github.com/earthly/earthly/blob/main/tests/copy.earth).
+For detailed examples demonstrating how other scenarios may function, please see our [test suite](https://github.com/earthbuild/earthbuild/blob/main/tests/copy.earth).
 

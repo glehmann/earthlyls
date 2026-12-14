@@ -2,8 +2,8 @@
 
 #### Synopsis
 
-* `EXPOSE <port> <port> ...`
-* `EXPOSE <port>/<protocol> <port>/<protocol> ...`
+- `EXPOSE <port> <port> ...`
+- `EXPOSE <port>/<protocol> <port>/<protocol> ...`
 
 #### Description
 

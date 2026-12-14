@@ -1,6 +1,6 @@
-# earthlyls: earthly language server
+# earthlyls: language server for earthbuild and earthly
 
-A fast language server for [earthly].
+A fast language server for the `Earthfile` of [earthbuild], the maintained fork of [earthly].
 
 ![Screenshot of yage Earthfile in helix](screenshot.png)
 
@@ -91,5 +91,6 @@ Thank you :)
 
 See [LICENSE](LICENSE) for details.
 
+[earthbuild]:https://earthbuild.dev/
 [earthly]:https://earthly.dev/
 

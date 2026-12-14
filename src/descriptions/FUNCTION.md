@@ -2,14 +2,15 @@
 
 #### Synopsis
 
-* `FUNCTION`
+- `FUNCTION`
 
 #### Description
 
 {% hint style='hint' %}
+
 #### UDCs have been renamed to Functions
 
-Functions used to be called UDCs (User Defined Commands). Earthly 0.7 uses `COMMAND` instead of `FUNCTION`.
+Functions used to be called UDCs (User Defined Commands). EarthBuild 0.7 uses `COMMAND` instead of `FUNCTION`.
 {% endhint %}
 
 The command `FUNCTION` marks the beginning of a function definition. Functions are reusable sets of instructions that can be inserted in targets or other functions. In order to reference and execute a function, you may use the command [`DO`](#do).

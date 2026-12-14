@@ -2,14 +2,14 @@
 
 #### Synopsis
 
-* `RUN [options...] [--] <command>` (shell form)
-* `RUN [[options...], "<executable>", "<arg1>", "<arg2>", ...]` (exec form)
+- `RUN [options...] [--] <command>` (shell form)
+- `RUN [[options...], "<executable>", "<arg1>", "<arg2>", ...]` (exec form)
 
 #### Description
 
 The `RUN` command executes commands in the build environment of the current target, in a new layer. It works similarly to the [Dockerfile `RUN` command](https://docs.docker.com/engine/reference/builder/#run), with some added options.
 
-The command allows for two possible forms. The *exec form* runs the command executable without the use of a shell. The *shell form* uses the default shell (`/bin/sh -c`) to interpret the command and execute it. In either form, you can use a `\` to continue a single `RUN` instruction onto the next line.
+The command allows for two possible forms. The _exec form_ runs the command executable without the use of a shell. The _shell form_ uses the default shell (`/bin/sh -c`) to interpret the command and execute it. In either form, you can use a `\` to continue a single `RUN` instruction onto the next line.
 
 When the `--entrypoint` flag is used, the current image entrypoint is used to prepend the current command.
 
@@ -21,10 +21,10 @@ To avoid any ambiguity regarding whether an argument is a `RUN` flag option or p
 
 Marks the command as a "push command". Push commands are never cached, thus they are executed on every applicable invocation of the build.
 
-Push commands are not run by default. Add the `--push` flag to the `earthly` invocation to enable pushing. For example
+Push commands are not run by default. Add the `--push` flag to the `earth` invocation to enable pushing. For example
 
 ```bash
-earthly --push +deploy
+earth --push +deploy
 ```
 
 Push commands were introduced to allow the user to define commands that have an effect external to the build. Good candidates for push commands are uploads of artifacts to artifactories, commands that make a change to an external environment, like a production or staging environment.
@@ -34,7 +34,9 @@ Push commands were introduced to allow the user to define commands that have an 
 Force the command to run every time; ignoring the layer cache. Any commands following the invocation of `RUN --no-cache`, will also ignore the cache. If `--no-cache` is used as an option on the `RUN` statement within a `WITH DOCKER` statement, all commands after the `WITH DOCKER` will also ignore the cache.
 
 {% hint style='danger' %}
+
 ##### Auto-skip
+
 Note that `RUN --no-cache` commands may still be skipped by auto-skip. For more information see the [Caching in Earthfiles guide](../caching/caching-in-earthfiles.md#auto-skip).
 {% endhint %}
 
@@ -60,10 +62,10 @@ RUN --entrypoint .
 
 Allows the command to use privileged capabilities.
 
-Note that privileged mode is not enabled by default. In order to use this option, you need to additionally pass the flag `--allow-privileged` (or `-P`) to the `earthly` command. Example:
+Note that privileged mode is not enabled by default. In order to use this option, you need to additionally pass the flag `--allow-privileged` (or `-P`) to the `earth` command. Example:
 
 ```bash
-earthly --allow-privileged +some-target
+earth --allow-privileged +some-target
 ```
 
 ##### `--secret <env-var>=<secret-id> | <secret-id>`
@@ -81,8 +83,8 @@ release-short:
 ```
 
 ```bash
-earthly --secret GH_TOKEN="the-actual-secret-token-value" +release
-earthly --secret GITHUB_TOKEN="the-actual-secret-token-value" +release-short
+earth --secret GH_TOKEN="the-actual-secret-token-value" +release
+earth --secret GITHUB_TOKEN="the-actual-secret-token-value" +release-short
 ```
 
 An empty string is also allowed for `<secret-id>`, allowing for optional secrets, should it need to be disabled.
@@ -97,13 +99,13 @@ release-short:
 ```
 
 ```bash
-earthly +release --SECRET_ID=""
-earthly +release-short --SECRET_ID=""
+earth +release --SECRET_ID=""
+earth +release-short --SECRET_ID=""
 ```
 
 It is also possible to mount a secret as a file with `RUN --mount type=secret,id=secret-id,target=/path/of/secret,chmod=0400`. See `--mount` below.
 
-For more information on how to use secrets see the [Secrets guide](../guides/secrets.md). See also the [Cloud secrets guide](../cloud/cloud-secrets.md).
+For more information on how to use secrets see the [Secrets guide](../guides/secrets.md).
 
 ##### `--network=none`
 
@@ -124,7 +126,7 @@ RUN --ssh git config --global url."git@github.com:".insteadOf "https://github.co
 ```
 
 {% hint style='warning' %}
-Note that `RUN --ssh` option is only used for creating a tunnel to the host's ssh-agent's socket (set via `$SSH_AUTH_SOCK`); it is **not** related to the git section of the earthly [configuration file](../earthly-config/earthly-config.md).
+Note that `RUN --ssh` option is only used for creating a tunnel to the host's ssh-agent's socket (set via `$SSH_AUTH_SOCK`); it is **not** related to the git section of the earth [configuration file](../earth-config/earth-config.md).
 {% endhint %}
 
 ##### `--mount <mount-spec>`
@@ -133,19 +135,19 @@ Mounts a file or directory in the context of the build environment.
 
 The `<mount-spec>` is defined as a series of comma-separated list of key-values. The following keys are allowed:
 
-| Key             | Description                                                                                                                                                                                                                  | Example                                 |
-|-----------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------|
-| `type`          | The type of the mount. Currently only `cache`, `tmpfs`, and `secret` are allowed.                                                                                                                                            | `type=cache`                            |
-| `target`        | The target path for the mount.                                                                                                                                                                                               | `target=/var/lib/data`                  |
-| `mode`, `chmod` | The permission of the mounted file, in octal format (the same format the chmod unix command line expects).                                                                                                                   | `chmod=0400`                            |
-| `id`            | The cache ID for a global cache mount to be used across other targets or Earthfiles, when `type=cache`. The secret ID for the contents of the `target` file, when `type=secret`. | `id=my-shared-cache`, `id=my-password`  |
-| `sharing`       | The sharing mode (`locked`, `shared`, `private`) for the cache mount, only applicable for `type=cache`.                                                                                                                      | `sharing=shared`                        |
+| Key             | Description                                                                                                                                                                      | Example                                |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `type`          | The type of the mount. Currently only `cache`, `tmpfs`, and `secret` are allowed.                                                                                                | `type=cache`                           |
+| `target`        | The target path for the mount.                                                                                                                                                   | `target=/var/lib/data`                 |
+| `mode`, `chmod` | The permission of the mounted file, in octal format (the same format the chmod unix command line expects).                                                                       | `chmod=0400`                           |
+| `id`            | The cache ID for a global cache mount to be used across other targets or Earthfiles, when `type=cache`. The secret ID for the contents of the `target` file, when `type=secret`. | `id=my-shared-cache`, `id=my-password` |
+| `sharing`       | The sharing mode (`locked`, `shared`, `private`) for the cache mount, only applicable for `type=cache`.                                                                          | `sharing=shared`                       |
 
 For cache mounts, the sharing mode can be one of the following:
 
-* `locked` (default) - the cache mount is locked for the duration of the execution, other concurrent builds will wait for the lock to be released.
-* `shared` - the cache mount is shared between all concurrent builds.
-* `private` - if another concurrent build attempts to use the cache, a new (empty) cache will be created for the concurrent build.
+- `locked` (default) - the cache mount is locked for the duration of the execution, other concurrent builds will wait for the lock to be released.
+- `shared` - the cache mount is shared between all concurrent builds.
+- `private` - if another concurrent build attempts to use the cache, a new (empty) cache will be created for the concurrent build.
 
 ###### Examples
 
@@ -163,21 +165,20 @@ Note that mounts cannot be shared between targets, nor can they be shared within
 Mounting a secret as a file:
 
 ```Dockerfile
-RUN --mount=type=secret,id=netrc,target=/root/.netrc curl https://example.earthly.dev/restricted/example-file-that-requires-auth > data
+RUN --mount=type=secret,id=netrc,target=/root/.netrc curl https://example.earthbuild.dev/restricted/example-file-that-requires-auth > data
 ```
 
 The contents of the secret `/root/.netrc` file can then be specified from the command line as:
 
 ```bash
-earthly --secret netrc="machine example.earthly.dev login myusername password mypassword" +base
+earth --secret netrc="machine example.earthbuild.dev login myusername password mypassword" +base
 ```
 
 or by passing the contents of an existing file from the host filesystem:
 
 ```bash
-earthly --secret-file netrc="$HOME/.netrc" +base
+earth --secret-file netrc="$HOME/.netrc" +base
 ```
-
 
 ##### `--interactive` / `--interactive-keep`
 
@@ -190,25 +191,29 @@ Opens an interactive prompt during the target build. An interactive prompt must:
 ###### Examples:
 
 Start an interactive python REPL:
+
 ```Dockerfile
 python:
     FROM alpine:3.18
-    RUN apk add python
+    RUN apk add --no-cache python
     RUN --interactive python
 ```
 
 Start `bash` to tweak an image by hand. Changes made will be included:
+
 ```Dockerfile
 build:
     FROM alpine:3.18
-    RUN apk add bash
+    RUN apk add --no-cache bash
     RUN --interactive-keep bash
 ```
 
 ##### `--aws` (experimental)
 
 {% hint style='info' %}
+
 ##### Note
+
 The `--aws` flag has experimental status. To use this feature, it must be enabled via `VERSION --run-with-aws 0.8`.
 {% endhint %}
 
@@ -217,7 +222,9 @@ Makes AWS credentials available to the executed command via the host's environme
 ##### `--oidc <oidc-spec>` (experimental)
 
 {% hint style='info' %}
+
 ##### Note
+
 The `--oidc` flag has experimental status and can only be used conjointly with the `--aws` flag. To use this feature, it must be enabled via `VERSION --run-with-aws --run-with-aws-oidc 0.8`.
 {% endhint %}
 
@@ -226,18 +233,31 @@ Makes AWS credentials available to the executed command via AWS OIDC provider.
 The `<oidc-spec>` is defined as a series of comma-separated list of key-values. The following keys are allowed:
 
 | Key                | Description                                                                                                                                                                                                                                            | Example                                             |
-|--------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------|
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
 | `session-name`     | The session name to identify in AWS's logs. If any `RUN ... --oidc` commands use the same `session-name`, they will share the same temporary token                                                                                                     | `session-name=my-session`                           |
 | `role-arn`         | The AWS arn of the role for which to get credentials.                                                                                                                                                                                                  | `role-arn=arn:aws:iam::123456789012:role/some-role` |
 | `region`           | The AWS region to connect to in order to get the credentials. This will also be the region used by the executed AWS command (though the region may be overridden in the command). If the region is not specified, the global AWS endpoint will be used | `region=us-east-1`                                  |
 | `session-duration` | The time the credentials will be valid for before they expire. Default (AWS minimum): 15 minutes.                                                                                                                                                      | `session-duration=20m`                              |
 
-Click [here](../cloud/oidc.md#openid-connect-oidc-authentication) for more information on how to configure OIDC in AWS for Earthly.
+{% hint style='danger' %}
+
+##### The hosted OIDC provider is unavailable
+
+Configuring this required registering Earthly's hosted OIDC issuer (`api.earthly.dev`) as an
+identity provider in AWS IAM. That host was decommissioned along with Earthly Cloud and no longer
+resolves, so the flow cannot be set up as previously documented. The option is still accepted by
+the parser, but there is no working issuer behind it unless you run your own.
+
+Progress is tracked in [issue #750](https://github.com/EarthBuild/earthbuild/issues/750).
+
+{% endhint %}
 
 ##### `--raw-output` (experimental)
 
 {% hint style='info' %}
+
 ##### Note
+
 The `--raw-output` flag has experimental status. To use this feature, it must be enabled via `VERSION --raw-output `.
 {% endhint %}
 
@@ -246,6 +266,7 @@ Outputs line without target name.
 ###### Examples:
 
 Given this target:
+
 ```Dockerfile
 raw:
     RUN --raw-output echo "::group::"
@@ -254,6 +275,7 @@ raw:
 ```
 
 The following is output:
+
 ```bash
  ./+gha | --> RUN --raw-output echo "::group::"
 ::group::

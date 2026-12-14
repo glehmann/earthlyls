@@ -10,7 +10,7 @@ use xshell::{cmd, Shell};
 #[command(name = "cargo xtask")]
 #[command(bin_name = "cargo xtask")]
 enum Command {
-    /// Generate the earthly command description files
+    /// Generate the earthbuild command description files
     GenerateDescriptions,
     /// Bump the version and create a new draft release on github
     Release(Release),
@@ -32,7 +32,7 @@ fn main() -> anyhow::Result<()> {
 }
 
 const EARTHFILE_MD: &str =
-    "https://raw.githubusercontent.com/earthly/earthly/main/docs/earthfile/earthfile.md";
+    "https://raw.githubusercontent.com/EarthBuild/earthbuild/main/docs/earthfile/earthfile.md";
 
 fn generate_descriptions() -> anyhow::Result<()> {
     let sh = Shell::new()?;

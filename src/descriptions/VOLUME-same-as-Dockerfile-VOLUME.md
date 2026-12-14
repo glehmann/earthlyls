@@ -2,8 +2,8 @@
 
 #### Synopsis
 
-* `VOLUME <path-to-target-mount> <path-to-target-mount> ...`
-* `VOLUME ["<path-to-target-mount>", <path-to-target-mount> ...]`
+- `VOLUME <path-to-target-mount> <path-to-target-mount> ...`
+- `VOLUME ["<path-to-target-mount>", <path-to-target-mount> ...]`
 
 #### Description
 

@@ -3,13 +3,13 @@ name = "earthlyls"
 version.workspace = true
 edition = "2021"
 authors = ["Gaëtan Lehmann <gaetan.lehmann@gmail.com>"]
-description = "A fast language server for earthly"
+description = "A fast language server for earthbuild and earthly"
 readme = "README.md"
 repository = "https://github.com/glehmann/earthlyls.git"
 homepage = "https://github.com/glehmann/earthlyls/"
 documentation = "https://github.com/glehmann/earthlyls/"
 license = "MIT"
-keywords = ["earthly", "lsp"]
+keywords = ["earthbuild", "earthly", "lsp"]
 categories = ["development-tools"]
 
 [workspace]

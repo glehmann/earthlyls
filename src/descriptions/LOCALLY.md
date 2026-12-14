@@ -2,18 +2,18 @@
 
 #### Synopsis
 
-* `LOCALLY`
+- `LOCALLY`
 
 #### Description
 
-The `LOCALLY` command can be used in place of a `FROM` command, which will cause earthly to execute all commands under the target directly
+The `LOCALLY` command can be used in place of a `FROM` command, which will cause earth to execute all commands under the target directly
 on the host system, rather than inside a container. Commands within a `LOCALLY` target will never be cached.
 This feature should be used with caution as locally run commands have no guarantee they will behave the same on different systems.
 
 `LOCALLY` defined targets only support a subset of commands (along with a subset of their flags): `RUN`, `RUN --push`, `SAVE ARTIFACT`, and `COPY`.
 
-`RUN` commands have access to the environment variables which are exposed to the `earthly` command; however, the commands
-are executed within a working directory which is set to the location of the referenced Earthfile and not where the `earthly` command is run from.
+`RUN` commands have access to the environment variables which are exposed to the `earth` command; however, the commands
+are executed within a working directory which is set to the location of the referenced Earthfile and not where the `earth` command is run from.
 
 For example, the following Earthfile will display the current user, hostname, and directory where the Earthfile is stored:
 
@@ -24,8 +24,10 @@ whoami:
 ```
 
 {% hint style='info' %}
+
 ##### Note
-In Earthly, outputting images and artifacts locally takes place only at the end of a successful build. In order to use such images or artifacts in `LOCALLY` targets, they need to be referenced correctly.
+
+In EarthBuild, outputting images and artifacts locally takes place only at the end of a successful build. In order to use such images or artifacts in `LOCALLY` targets, they need to be referenced correctly.
 
 For images, use the `--load` option under `WITH DOCKER`:
 
@@ -89,5 +91,6 @@ a-locally-example:
     # artifact only takes place at the end of an entire successful build.
     RUN cat ./my-example-artifact
 ```
+
 {% endhint %}
 

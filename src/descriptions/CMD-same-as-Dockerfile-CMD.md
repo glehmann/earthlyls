@@ -2,9 +2,9 @@
 
 #### Synopsis
 
-* `CMD ["executable", "arg1", "arg2"]` (exec form)
-* `CMD ["arg1, "arg2"]` (as default arguments to the entrypoint)
-* `CMD command arg1 arg2` (shell form)
+- `CMD ["executable", "arg1", "arg2"]` (exec form)
+- `CMD ["arg1, "arg2"]` (as default arguments to the entrypoint)
+- `CMD command arg1 arg2` (shell form)
 
 #### Description
 

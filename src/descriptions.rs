@@ -1,9 +1,4 @@
-// the .md files are generated from earthly’s earthfile reference
-// ```sh
-// cd earthly
-// mdsplit -o doc -l2 docs/earthfile/earthfile.md
-// cp -r doc/Earthfile-reference/*.md ../earthlyls/src/descriptions/
-// ```
+// the .md files are generated from earthbuild’s earthfile reference with `cargo xtask generate-descriptions`
 
 pub const ADD: &str = include_str!("descriptions/ADD-not-supported.md");
 pub const ARG: &str = include_str!("descriptions/ARG.md");
@@ -30,7 +25,6 @@ pub const LABEL: &str = include_str!("descriptions/LABEL-same-as-Dockerfile-LABE
 pub const LET: &str = include_str!("descriptions/LET.md");
 pub const LOCALLY: &str = include_str!("descriptions/LOCALLY.md");
 // pub const ONBUILD: &str = include_str!("descriptions/ONBUILD-not-supported.md");
-// pub const PIPELINE: &str = include_str!("descriptions/PIPELINE-deprecated.md");
 pub const PROJECT: &str = include_str!("descriptions/PROJECT.md");
 pub const RUN: &str = include_str!("descriptions/RUN.md");
 pub const SAVE_ARTIFACT: &str = include_str!("descriptions/SAVE-ARTIFACT.md");
@@ -38,7 +32,6 @@ pub const SAVE_IMAGE: &str = include_str!("descriptions/SAVE-IMAGE.md");
 pub const SET: &str = include_str!("descriptions/SET.md");
 // pub const SHELL: &str = include_str!("descriptions/SHELL-not-supported.md");
 // pub const STOPSIGNAL: &str = include_str!("descriptions/STOPSIGNAL-not-supported.md");
-// pub const TRIGGER: &str = include_str!("descriptions/TRIGGER-deprecated.md");
 pub const TRY: &str = include_str!("descriptions/TRY-experimental.md");
 pub const USER: &str = include_str!("descriptions/USER-same-as-Dockerfile-USER.md");
 pub const VERSION: &str = include_str!("descriptions/VERSION.md");

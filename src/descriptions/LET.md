@@ -2,7 +2,7 @@
 
 #### Synopsis
 
-* `LET <name>=<value>`
+- `LET <name>=<value>`
 
 #### Description
 

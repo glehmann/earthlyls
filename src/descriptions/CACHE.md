@@ -2,7 +2,7 @@
 
 #### Synopsis
 
-* ```
+- ```
   CACHE [--sharing <sharing-mode>] [--chmod <octal-format>] [--id <cache-id>] [--persist] <mountpoint>
   ```
 
@@ -16,15 +16,14 @@ The `CACHE` command creates a cache mountpoint at `<mountpoint>` in the build en
 
 The sharing mode for the cache mount, from one of the following:
 
-* `locked` (default) - the cache mount is locked for the duration of the execution, other concurrent builds will wait for the lock to be released.
-* `shared` - the cache mount is shared between all concurrent builds.
-* `private` - if another concurrent build attempts to use the cache, a new (empty) cache will be created for the concurrent build.
+- `locked` (default) - the cache mount is locked for the duration of the execution, other concurrent builds will wait for the lock to be released.
+- `shared` - the cache mount is shared between all concurrent builds.
+- `private` - if another concurrent build attempts to use the cache, a new (empty) cache will be created for the concurrent build.
 
 ##### `--chmod <octal-format>`
 
 The permission of the mounted folder, in octal format (the same format the chmod unix command line expects).
 Default `--chmod 0644`
-
 
 ##### `--id <cache-id>`
 

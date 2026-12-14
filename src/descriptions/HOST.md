@@ -2,7 +2,7 @@
 
 #### Synopsis
 
-* `HOST <hostname> <ip>`
+- `HOST <hostname> <ip>`
 
 #### Description
 

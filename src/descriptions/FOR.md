@@ -2,7 +2,7 @@
 
 #### Synopsis
 
-* ```
+- ```
   FOR [<options>...] <variable-name> IN <expression>
     <for-block>
   END
@@ -15,7 +15,9 @@ The `FOR` clause can iterate over the items resulting from the expression `<expr
 The expression may be either a constant list of items (e.g. `foo bar buz`), or the output of a command (e.g. `$(echo foo bar buz)`), or a parameterized list of items (e.g. `foo $BARBUZ`). The result of the expression is then tokenized using the list of separators provided via the `--sep` option. If unspecified, the separator list defaults to `[tab]`, `[new line]` and `[space]` (`\t\n `).
 
 {% hint style='danger' %}
+
 ##### Important
+
 Changes to the filesystem in expressions are not preserved. If a file is created as part of a `FOR` expression, then that file will not be present in the build environment for any subsequent commands.
 {% endhint %}
 

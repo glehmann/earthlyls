@@ -4,7 +4,7 @@
 
 ```Dockerfile
 WITH DOCKER [--pull <image-name>] [--load [<image-name>=]<target-ref>] [--compose <compose-file>]
-            [--service <compose-service>] [--allow-privileged]
+            [--service <compose-service>] [--platform <platform>] [--allow-privileged]
   <commands>
   ...
 END
@@ -23,7 +23,7 @@ The `WITH DOCKER` clause only supports the command [`RUN`](#run). Other commands
 A typical example of a `WITH DOCKER` clause might be:
 
 ```Dockerfile
-FROM earthly/dind:alpine-3.19-docker-25.0.5-r0
+FROM earthbuild/dind:alpine-3.25-docker-29.10.2-r0
 WORKDIR /test
 COPY docker-compose.yml ./
 WITH DOCKER \
@@ -37,19 +37,23 @@ WITH DOCKER \
 END
 ```
 
-For more examples, see the [Docker in Earthly guide](../guides/docker-in-earthly.md) and the [Integration testing guide](../guides/integration.md).
+For more examples, see the [Docker in EarthBuild guide](../guides/docker-in-earthbuild.md) and the [Integration testing guide](../guides/integration.md).
 
 For information on using `WITH DOCKER` with podman see the [Podman guide](../guides/podman.md)
 
 {% hint style='info' %}
-##### Note
-For performance reasons, it is recommended to use a Docker image that already contains `dockerd`. If `dockerd` is not found, Earthly will attempt to install it.
 
-Earthly provides officially supported images such as `earthly/dind:alpine-3.19-docker-25.0.5-r0` and `earthly/dind:ubuntu-23.04-docker-25.0.2-1` to be used together with `WITH DOCKER`.
+##### Note
+
+For performance reasons, it is recommended to use a Docker image that already contains `dockerd`. If `dockerd` is not found, earth will attempt to install it.
+
+Earth provides officially supported images such as `earthbuild/dind:alpine-3.25-docker-29.10.2-r0` and `earthbuild/dind:ubuntu-26.04-docker-29.10.2-1` to be used together with `WITH DOCKER`.
 {% endhint %}
 
 {% hint style='info' %}
+
 ##### Note
+
 Note that the cleanup phase (after the `RUN` command has finished), does not occur when using a `LOCALLY` target, users should use `RUN docker run --rm ...` to have docker remove the image after execution.
 {% endhint %}
 
@@ -62,8 +66,10 @@ Pulls the Docker image `<image-name>` from a remote registry and then loads it i
 This option may be repeated in order to provide multiple images to be pulled.
 
 {% hint style='info' %}
+
 ##### Note
-It is recommended that you avoid issuing `RUN docker pull ...` and use `WITH DOCKER --pull ...` instead. The classical `docker pull` command does not take into account Earthly caching and so it would redownload the image much more frequently than necessary.
+
+It is recommended that you avoid issuing `RUN docker pull ...` and use `WITH DOCKER --pull ...` instead. The classical `docker pull` command does not take into account EarthBuild caching and so it would redownload the image much more frequently than necessary.
 {% endhint %}
 
 ##### `--load [<image-name>=]<target-ref>`

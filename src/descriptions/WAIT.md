@@ -2,7 +2,7 @@
 
 #### Synopsis
 
-* ```
+- ```
   WAIT
     <wait-block>
   END

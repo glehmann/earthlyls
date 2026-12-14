@@ -2,8 +2,8 @@
 
 #### Synopsis
 
-* `USER <user>[:<group>]`
-* `USER <UID>[:<GID>]`
+- `USER <user>[:<group>]`
+- `USER <UID>[:<GID>]`
 
 #### Description
 

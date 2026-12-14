@@ -2,7 +2,7 @@
 
 #### Synopsis
 
-* `IMPORT [--allow-privileged] <earthfile-ref> [AS <alias>]`
+- `IMPORT [--allow-privileged] <earthfile-ref> [AS <alias>]`
 
 #### Description
 

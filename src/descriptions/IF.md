@@ -2,19 +2,19 @@
 
 #### Synopsis
 
-* ```
+- ```
   IF [<condition-options>...] <condition>
     <if-block>
   END
   ```
-* ```
+- ```
   IF [<condition-options>...] <condition>
     <if-block>
   ELSE
     <else-block>
   END
   ```
-* ```
+- ```
   IF [<condition-options>...] <condition>
     <if-block>
   ELSE IF [<condition-options>...] <condition>
@@ -74,18 +74,20 @@ sys.exit(1)
 ```
 
 {% hint style='info' %}
+
 ##### Note
+
 Performing a condition requires that a `FROM` (or a from-like command, such as `LOCALLY`) has been issued before the condition itself.
 
 For example, the following is NOT a valid Earthfile.
 
 ```Dockerfile
 # NOT A VALID EARTHFILE.
-ARG base=alpine
+ARG base=alpine:3.24.0
 IF [ "$base" = "alpine" ]
-    FROM alpine:3.18
+    FROM alpine:3.24.0
 ELSE
-    FROM ubuntu:20.04
+    FROM ubuntu:24.04
 END
 ```
 
@@ -94,12 +96,12 @@ The reason this is invalid is because the `IF` condition is actually running the
 Here is how this might be fixed.
 
 ```Dockerfile
-ARG base=alpine
+ARG base=alpine:3.24.0
 FROM busybox
 IF [ "$base" = "alpine" ]
-    FROM alpine:3.18
+    FROM alpine:3.24.0
 ELSE
-    FROM ubuntu:20.04
+    FROM ubuntu:24.04
 END
 ```
 
@@ -107,7 +109,9 @@ By initializing the build environment with `FROM busybox`, the `IF` condition ca
 {% endhint %}
 
 {% hint style='danger' %}
+
 ##### Important
+
 Changes to the filesystem in any of the conditions are not preserved. If a file is created as part of a condition, then that file will not be present in the build environment for any subsequent commands.
 {% endhint %}
 

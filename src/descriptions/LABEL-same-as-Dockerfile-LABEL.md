@@ -2,7 +2,7 @@
 
 #### Synopsis
 
-* `LABEL <key>=<value> <key>=<value> ...`
+- `LABEL <key>=<value> <key>=<value> ...`
 
 #### Description
 
