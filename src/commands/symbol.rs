@@ -1,3 +1,4 @@
+use rayon::prelude::*;
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
 
 use crate::backend::Backend;
@@ -11,8 +12,8 @@ pub fn symbol(
     Ok(Some(
         backend
             .docs
-            .iter()
-            .flat_map(|item| symbols(item.key(), item.value()))
+            .par_iter()
+            .flat_map_iter(|item| symbols(item.key(), item.value()))
             .filter(|si| si.name.contains(&params.query))
             .collect(),
     ))

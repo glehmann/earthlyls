@@ -83,9 +83,7 @@ impl Backend {
     }
 
     pub async fn publish_diagnostics(&self, uris: Vec<Url>) {
-        if let Err(e) = crate::diagnostic::publish_diagnostics(self, uris).await {
-            self.error(format!("can't publish diagnostics: {e}")).await;
-        }
+        crate::diagnostic::publish_diagnostics(self, uris).await
     }
 
     /// Asks the client to notify the server of the changes of the Earthfiles, including the ones

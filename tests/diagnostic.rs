@@ -14,18 +14,18 @@ async fn should_publish_syntax_diagnostics() {
     assert_eq!(ds.len(), 5);
 
     let d = &ds[0];
-    assert_eq!(d.range.start.line, 6);
-    assert_eq!(d.range.start.character, 8);
-    assert_eq!(d.range.end.line, 6);
-    assert_eq!(d.range.end.character, 27);
-    assert!(d.message.contains("deprecated"));
-
-    let d = &ds[1];
     assert_eq!(d.range.start.line, 3);
     assert_eq!(d.range.start.character, 6);
     assert_eq!(d.range.end.line, 3);
     assert_eq!(d.range.end.character, 21);
     assert_eq!(d.message, "unknown option");
+
+    let d = &ds[1];
+    assert_eq!(d.range.start.line, 6);
+    assert_eq!(d.range.start.character, 8);
+    assert_eq!(d.range.end.line, 6);
+    assert_eq!(d.range.end.character, 27);
+    assert!(d.message.contains("deprecated"));
 
     let d = &ds[2];
     assert_eq!(d.range.start.line, 4);

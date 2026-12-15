@@ -14,6 +14,28 @@ impl<'a> TextProvider<&'a str> for RopeProvider<'a> {
     }
 }
 
+/// Returns the node and all its descendants, in document order. A tree cursor walks the tree much
+/// faster than a query that matches a single kind of node.
+pub fn descendants(node: Node) -> impl Iterator<Item = Node> {
+    let mut cursor = node.walk();
+    let mut done = false;
+    std::iter::from_fn(move || {
+        if done {
+            return None;
+        }
+        let node = cursor.node();
+        if !cursor.goto_first_child() {
+            while !cursor.goto_next_sibling() {
+                if !cursor.goto_parent() {
+                    done = true;
+                    break;
+                }
+            }
+        }
+        Some(node)
+    })
+}
+
 pub fn request_failed(msg: &str) -> Error {
     Error {
         code: tower_lsp::jsonrpc::ErrorCode::ServerError(-32803),

@@ -1,12 +1,11 @@
-use std::sync::OnceLock;
-
 use clean_path::Clean;
+use rayon::prelude::*;
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
-use tree_sitter::{Query, QueryCursor, StreamingIterator};
+use tree_sitter::Node;
 
 use crate::{
     backend::Backend,
-    util::{RopeProvider, is_earthfile_ref_match, request_failed},
+    util::{descendants, is_earthfile_ref_match, request_failed},
 };
 
 pub fn references(backend: &Backend, params: ReferenceParams) -> Result<Option<Vec<Location>>> {
@@ -15,53 +14,51 @@ pub fn references(backend: &Backend, params: ReferenceParams) -> Result<Option<V
     };
     let include_declaration = params.context.include_declaration;
 
-    // some query stuff
-    let query = if include_declaration { target_and_ref_query() } else { ref_query() };
-    let ref_idx = query.capture_index_for_name("ref").unwrap();
-    let target_earthfile_idx = query.capture_index_for_name("target_earthfile").unwrap();
-    let target_name_idx = query.capture_index_for_name("target_name").unwrap();
-    let mut query_cursor = QueryCursor::new();
-
     // now search in all the known documents to find some references to that target in that earthfile
-    let mut res: Vec<Location> = Vec::new();
-    for item in backend.docs.iter() {
-        let other_uri = item.key();
-        let other_doc = item.value();
-        let mut matches = query_cursor.matches(
-            query,
-            other_doc.tree.root_node(),
-            RopeProvider(other_doc.rope.slice(..)),
-        );
-        while let Some(m) = matches.next() {
-            // extract the target name from the capture
-            let Some(name_capture) = m.captures().iter().find(|c| c.index == target_name_idx)
-            else {
-                continue;
-            };
-            let ref_name = other_doc.node_content(name_capture.node);
-
-            // extract the earthfile uri
-            let earthfile_capture = m.captures().iter().find(|c| c.index == target_earthfile_idx);
-            let earthfile_ref = if let Some(earthfile_capture) = earthfile_capture {
-                other_doc.node_content(earthfile_capture.node)
-            } else {
-                "./".to_owned()
-            };
-            if is_earthfile_ref_match(other_uri, &earthfile_ref, &target_uri)
-                && ref_name == target_name
-            {
-                let range =
-                    if let Some(ref_capture) = m.captures().iter().find(|c| c.index == ref_idx) {
-                        ref_capture.node.range()
-                    } else {
-                        name_capture.node.range()
-                    };
-
-                res.push(Location { uri: other_uri.to_owned(), range: other_doc.lsp_range(range) });
-            }
-        }
-    }
+    let res = backend
+        .docs
+        .par_iter()
+        .flat_map_iter(|item| {
+            let (other_uri, other_doc) = item.pair();
+            descendants(other_doc.tree.root_node())
+                .filter_map(|node| reference(node, include_declaration))
+                // compare the name first, because it is much cheaper than matching the earthfile
+                .filter(|(name, _, _)| {
+                    other_doc.rope.byte_slice(name.byte_range()) == target_name.as_str()
+                })
+                .filter(|(_, earthfile, _)| {
+                    let earthfile_ref =
+                        earthfile.map_or("./".to_owned(), |node| other_doc.node_content(node));
+                    is_earthfile_ref_match(other_uri, &earthfile_ref, &target_uri)
+                })
+                .map(|(_, _, range)| Location {
+                    uri: other_uri.to_owned(),
+                    range: other_doc.lsp_range(range),
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
     Ok(Some(res))
+}
+
+/// Returns the name node, the earthfile node and the range of a reference to a target or a
+/// function. It also returns them for a target declaration when include_declaration is true.
+fn reference(
+    node: Node,
+    include_declaration: bool,
+) -> Option<(Node, Option<Node>, tree_sitter::Range)> {
+    match node.kind() {
+        "target_ref" | "function_ref" => Some((
+            node.child_by_field_name("name")?,
+            node.child_by_field_name("earthfile"),
+            node.range(),
+        )),
+        "target" if include_declaration => {
+            let name = node.child_by_field_name("name")?;
+            Some((name, None, name.range()))
+        }
+        _ => None,
+    }
 }
 
 fn get_target(backend: &Backend, params: &ReferenceParams) -> Result<Option<(Url, String)>> {
@@ -70,37 +67,18 @@ fn get_target(backend: &Backend, params: &ReferenceParams) -> Result<Option<(Url
     let doc = &backend.doc(uri)?;
     let pos = doc.point(*pos);
 
-    // some query stuff
-    let query = target_and_ref_query();
-    let ref_idx = query.capture_index_for_name("ref").unwrap();
-    let target_earthfile_idx = query.capture_index_for_name("target_earthfile").unwrap();
-    let target_name_idx = query.capture_index_for_name("target_name").unwrap();
-
-    // find the query match at the given position
-    let mut query_cursor = QueryCursor::new();
-    let mut matches =
-        query_cursor.matches(query, doc.tree.root_node(), RopeProvider(doc.rope.slice(..)));
-    let Some(m) = matches.find(|m| {
-        let node = m
-            .nodes_for_capture_index(ref_idx)
-            .next()
-            .or_else(|| m.nodes_for_capture_index(target_name_idx).next())
-            .unwrap();
-        node.start_position() <= pos && pos < node.end_position()
-    }) else {
+    // find the reference at the given position
+    let Some((name, earthfile, _)) = descendants(doc.tree.root_node())
+        .filter_map(|node| reference(node, true))
+        .find(|(_, _, range)| range.start_point <= pos && pos < range.end_point)
+    else {
         return Ok(None);
     };
-
-    // extract the target name from the capture
-    let Some(name_capture) = m.captures().iter().find(|c| c.index == target_name_idx) else {
-        return Ok(None);
-    };
-    let target_name = doc.node_content(name_capture.node);
+    let target_name = doc.node_content(name);
 
     // extract the earthfile uri
-    let earthfile_capture = m.captures().iter().find(|c| c.index == target_earthfile_idx);
-    let target_uri = if let Some(earthfile_capture) = earthfile_capture {
-        let earthfile = doc.node_content(earthfile_capture.node);
+    let target_uri = if let Some(earthfile) = earthfile {
+        let earthfile = doc.node_content(earthfile);
         let path =
             uri.to_file_path().map_err(|_| request_failed("can't compute the earthfile path"))?;
         let path = path
@@ -113,39 +91,4 @@ fn get_target(backend: &Backend, params: &ReferenceParams) -> Result<Option<(Url
         uri.to_owned()
     };
     Ok(Some((target_uri, target_name)))
-}
-
-pub fn target_and_ref_query() -> &'static Query {
-    static QUERY: OnceLock<Query> = OnceLock::new();
-    QUERY.get_or_init(|| {
-        Query::new(
-            &crate::parser::language(),
-            r"(target_ref
-                earthfile: (earthfile_ref)? @target_earthfile
-                name: (identifier) @target_name) @ref
-              (function_ref
-                earthfile: (earthfile_ref)? @target_earthfile
-                name: (identifier) @target_name) @ref
-              (target name: (identifier) @target_name)
-              ",
-        )
-        .unwrap()
-    })
-}
-
-pub fn ref_query() -> &'static Query {
-    static QUERY: OnceLock<Query> = OnceLock::new();
-    QUERY.get_or_init(|| {
-        Query::new(
-            &crate::parser::language(),
-            r"(target_ref
-                earthfile: (earthfile_ref)? @target_earthfile
-                name: (identifier) @target_name) @ref
-              (function_ref
-                earthfile: (earthfile_ref)? @target_earthfile
-                name: (identifier) @target_name) @ref
-              ",
-        )
-        .unwrap()
-    })
 }

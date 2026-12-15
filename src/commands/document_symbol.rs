@@ -1,11 +1,11 @@
 #![allow(deprecated)]
 use std::collections::HashMap;
-use std::sync::{OnceLock, atomic::Ordering};
+use std::sync::atomic::Ordering;
 
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
-use tree_sitter::{Node, Query, QueryCursor, StreamingIterator};
+use tree_sitter::Node;
 
-use crate::{backend::Backend, document::Document, util::RopeProvider};
+use crate::{backend::Backend, document::Document, util::descendants};
 
 pub fn document_symbol(
     backend: &Backend,
@@ -22,23 +22,17 @@ pub fn document_symbol(
 
 /// Returns the name nodes of the symbols of the document, with their kind, in the document order.
 fn symbol_nodes(doc: &Document) -> Vec<(Node<'_>, SymbolKind)> {
-    let query = symbol_query();
-    let symbol_idx = query.capture_index_for_name("symbol").unwrap();
-    let mut cursor = QueryCursor::new();
-    let mut matches = cursor.matches(query, doc.tree.root_node(), RopeProvider(doc.rope.slice(..)));
-    let mut res = Vec::new();
-    while let Some(m) = matches.next() {
-        let Some(symbol_capture) = m.captures().iter().find(|c| c.index == symbol_idx) else {
-            continue;
-        };
-        let kind = match m.pattern_index {
-            0 => SymbolKind::FUNCTION,
-            2 => SymbolKind::KEY,
-            _ => SymbolKind::VARIABLE,
-        };
-        res.push((symbol_capture.node, kind));
-    }
-    res
+    descendants(doc.tree.root_node())
+        .filter_map(|node| {
+            let (field, kind) = match node.kind() {
+                "target" => ("name", SymbolKind::FUNCTION),
+                "arg_command" | "set_command" => ("name", SymbolKind::VARIABLE),
+                "env_command" => ("key", SymbolKind::KEY),
+                _ => return None,
+            };
+            Some((node.child_by_field_name(field)?, kind))
+        })
+        .collect()
 }
 
 pub fn symbols(uri: &Url, doc: &Document) -> Vec<SymbolInformation> {
@@ -91,20 +85,6 @@ pub fn nested_symbols(doc: &Document) -> Vec<DocumentSymbol> {
         }
     }
     res
-}
-
-fn symbol_query() -> &'static Query {
-    static QUERY: OnceLock<Query> = OnceLock::new();
-    QUERY.get_or_init(|| {
-        Query::new(
-            &crate::parser::language(),
-            r"(target name: (identifier) @symbol)
-              (arg_command name: (variable) @symbol)
-              (env_command key: (variable) @symbol)
-              (set_command name: (variable) @symbol)",
-        )
-        .unwrap()
-    })
 }
 
 /// Returns the target that contains the node, if any.

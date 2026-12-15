@@ -1,10 +1,8 @@
-use std::sync::OnceLock;
-
 use ropey::Rope;
 use tower_lsp::lsp_types::{Diagnostic, Position, Range};
-use tree_sitter::{InputEdit, Node, Point, Query, QueryCursor, StreamingIterator, Tree};
+use tree_sitter::{InputEdit, Node, Point, Tree};
 
-use crate::util::RopeProvider;
+use crate::util::descendants;
 
 pub struct Document {
     pub rope: Rope,
@@ -81,8 +79,10 @@ impl Document {
     /// Parses the shell fragments of the document. When the number of fragments did not change,
     /// the parser reuses the old trees, which must already include the edit of the document.
     fn parse_bash(&mut self, old_trees: Vec<Tree>) {
-        let ranges: Vec<_> =
-            self.captures(shell_fragment_query()).iter().map(|node| node.range()).collect();
+        let ranges: Vec<_> = descendants(self.tree.root_node())
+            .filter(|node| node.kind() == "shell_fragment")
+            .map(|node| node.range())
+            .collect();
         let old_trees = if old_trees.len() == ranges.len() { old_trees } else { Vec::new() };
         self.bash_trees = ranges
             .iter()
@@ -140,44 +140,9 @@ impl Document {
         self.point(range.start)..self.point(range.end)
     }
 
-    pub fn captures<'doc>(&'doc self, query: &Query) -> Vec<Node<'doc>> {
-        let mut query_cursor = QueryCursor::new();
-        let mut captures =
-            query_cursor.captures(query, self.tree.root_node(), RopeProvider(self.rope.slice(..)));
-        let mut res: Vec<Node<'doc>> = Vec::new();
-        while let Some((m, _)) = captures.next() {
-            for c in m.captures() {
-                res.push(c.node);
-            }
-        }
-        res
-    }
-
-    pub fn bash_captures<'doc>(&'doc self, query: &Query) -> Vec<Node<'doc>> {
-        let mut query_cursor = QueryCursor::new();
-        let mut res: Vec<Node<'doc>> = Vec::new();
-        for tree in self.bash_trees.iter() {
-            let mut captures =
-                query_cursor.captures(query, tree.root_node(), RopeProvider(self.rope.slice(..)));
-            while let Some((m, _)) = captures.next() {
-                for c in m.captures() {
-                    res.push(c.node);
-                }
-            }
-        }
-        res
-    }
-
     pub fn node_content(&self, node: Node) -> String {
         self.rope.byte_slice(node.byte_range()).to_string()
     }
-}
-
-fn shell_fragment_query() -> &'static Query {
-    static QUERY: OnceLock<Query> = OnceLock::new();
-    QUERY.get_or_init(|| {
-        Query::new(&crate::parser::language(), r"(shell_fragment) @shell_fragment").unwrap()
-    })
 }
 
 #[cfg(test)]
