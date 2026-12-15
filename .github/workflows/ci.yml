@@ -265,6 +265,18 @@ jobs:
         cargo xtask generate-descriptions
         git diff --exit-code
 
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - run: uvx zizmor .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   dependabot-auto-merge:
     needs:
       - test
@@ -272,6 +284,7 @@ jobs:
       - rustfmt
       - clippy
       - descriptions
+      - zizmor
     permissions:
       contents: write
       pull-requests: write
