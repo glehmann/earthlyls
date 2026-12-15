@@ -39,7 +39,6 @@ tree-sitter-earthfile = "0.7.1"
 
 [profile.release]
 strip = "symbols"
-opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"
