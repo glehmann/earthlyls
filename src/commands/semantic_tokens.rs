@@ -6,7 +6,7 @@ use tree_sitter::{Query, QueryCursor, StreamingIterator};
 
 use crate::{
     backend::Backend,
-    util::{request_failed, RopeProvider, ToLSPRange, ToTSRange},
+    util::{RopeProvider, ToLSPRange, ToTSRange},
 };
 
 pub const TOKEN_TYPES: [SemanticTokenType; 11] = [
@@ -86,7 +86,7 @@ pub fn compute_semantic_tokens(
     uri: &Url,
     range: Option<Range>,
 ) -> Result<Vec<SemanticToken>> {
-    let doc = &backend.docs.get(uri).ok_or_else(|| request_failed("unknown document: {uri}"))?;
+    let doc = &backend.doc(uri)?;
     let mut query_cursor = QueryCursor::new();
     if let Some(range) = range {
         query_cursor.set_point_range(range.to_ts_range());

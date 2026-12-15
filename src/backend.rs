@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use dashmap::DashMap;
+use dashmap::{mapref::one::Ref, DashMap};
 use tower_lsp::lsp_types::request::{GotoDeclarationParams, GotoDeclarationResponse};
 use tower_lsp::{jsonrpc::Result, lsp_types::*, Client, LanguageServer};
 use tree_sitter::Parser;
@@ -51,6 +51,10 @@ impl Backend {
             );
         }
         Ok(())
+    }
+
+    pub fn doc(&self, uri: &Url) -> Result<Ref<'_, Url, Document>> {
+        self.docs.get(uri).ok_or_else(|| request_failed(&format!("unknown document: {uri}")))
     }
 
     pub fn match_earthfile_ref(&self, origin: &Url, earthfile_ref: &str) -> Vec<Url> {
@@ -157,7 +161,7 @@ impl LanguageServer for Backend {
             },
             server_info: Some(ServerInfo {
                 name: String::from("earthlyls"),
-                version: Some(String::from("0.2.2")),
+                version: Some(self.version.clone()),
             }),
         })
     }

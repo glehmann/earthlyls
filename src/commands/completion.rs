@@ -1,7 +1,7 @@
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
 use tree_sitter::Point;
 
-use crate::{backend::Backend, util::request_failed};
+use crate::backend::Backend;
 
 pub const TRIGGER_CHARACTERS: [&str; 4] = ["=", "$", "{", "-"];
 
@@ -11,7 +11,7 @@ pub fn completion(
 ) -> Result<Option<CompletionResponse>> {
     let pos = &params.text_document_position.position;
     let uri = &params.text_document_position.text_document.uri;
-    let tree = &backend.docs.get(uri).ok_or_else(|| request_failed("unknown document"))?.tree;
+    let tree = &backend.doc(uri)?.tree;
     let root_node = tree.root_node();
     let pos = Point {
         row: pos.line as usize,

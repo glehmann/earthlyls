@@ -67,7 +67,7 @@ pub fn references(backend: &Backend, params: ReferenceParams) -> Result<Option<V
 fn get_target(backend: &Backend, params: &ReferenceParams) -> Result<Option<(Url, String)>> {
     let pos = &params.text_document_position.position;
     let uri = &params.text_document_position.text_document.uri;
-    let doc = &backend.docs.get(uri).ok_or_else(|| request_failed("unknown document: {uri}"))?;
+    let doc = &backend.doc(uri)?;
     let pos = Point { row: pos.line as usize, column: pos.character as usize };
 
     // some query stuff

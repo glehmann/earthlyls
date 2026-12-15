@@ -3,10 +3,7 @@ use std::sync::OnceLock;
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
 use tree_sitter::{Node, Point, Query};
 
-use crate::{
-    backend::Backend,
-    util::{request_failed, ToLSPRange},
-};
+use crate::{backend::Backend, util::ToLSPRange};
 
 pub fn goto_definition(
     backend: &Backend,
@@ -14,7 +11,7 @@ pub fn goto_definition(
 ) -> Result<Option<GotoDefinitionResponse>> {
     let pos = &params.text_document_position_params.position;
     let uri = &params.text_document_position_params.text_document.uri;
-    let doc = &backend.docs.get(uri).ok_or_else(|| request_failed("unknown document: {uri}"))?;
+    let doc = &backend.doc(uri)?;
     let root_node = doc.tree.root_node();
     let pos = Point { row: pos.line as usize, column: 1 + pos.character as usize };
     let mut cursor = root_node.walk();
@@ -41,10 +38,7 @@ pub fn goto_definition(
     let name = doc.node_content(name_node);
     let mut res = Vec::new();
     for target_uri in target_uris {
-        let target_doc = &backend
-            .docs
-            .get(&target_uri)
-            .ok_or_else(|| request_failed(&format!("unknown document: {target_uri}")))?;
+        let target_doc = &backend.doc(&target_uri)?;
         for node in target_doc.captures(target_name()) {
             if target_doc.node_content(node) == name {
                 res.push(LocationLink {

@@ -7,7 +7,7 @@ use tree_sitter::{Node, Query, QueryCursor, StreamingIterator};
 use crate::{
     backend::Backend,
     document::Document,
-    util::{request_failed, RopeProvider, ToLSPRange},
+    util::{RopeProvider, ToLSPRange},
 };
 
 pub fn document_symbol(
@@ -15,7 +15,7 @@ pub fn document_symbol(
     params: DocumentSymbolParams,
 ) -> Result<Option<DocumentSymbolResponse>> {
     let uri = &params.text_document.uri;
-    let doc = &backend.docs.get(uri).ok_or_else(|| request_failed("unknown document: {uri}"))?;
+    let doc = &backend.doc(uri)?;
     let res = symbols(uri, doc);
     Ok(Some(DocumentSymbolResponse::Flat(res)))
 }

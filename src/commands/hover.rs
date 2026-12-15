@@ -1,12 +1,12 @@
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
 use tree_sitter::Point;
 
-use crate::{backend::Backend, descriptions::command_description, util::request_failed};
+use crate::{backend::Backend, descriptions::command_description};
 
 pub fn hover(backend: &Backend, params: HoverParams) -> Result<Option<Hover>> {
     let pos = &params.text_document_position_params.position;
     let uri = &params.text_document_position_params.text_document.uri;
-    let tree = &backend.docs.get(uri).ok_or_else(|| request_failed("unknown document"))?.tree;
+    let tree = &backend.doc(uri)?.tree;
     let root_node = tree.root_node();
     let pos = Point { row: pos.line as usize, column: 1 + pos.character as usize };
     let mut cursor = root_node.walk();
