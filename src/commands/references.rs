@@ -47,7 +47,7 @@ pub fn references(backend: &Backend, params: ReferenceParams) -> Result<Option<V
             } else {
                 "./".to_owned()
             };
-            if is_earthfile_ref_match(other_uri, &earthfile_ref, &target_uri)?
+            if is_earthfile_ref_match(other_uri, &earthfile_ref, &target_uri)
                 && ref_name == target_name
             {
                 let range =

@@ -3,7 +3,7 @@ use glob_match::glob_match;
 use path_slash::PathBufExt;
 use ropey::RopeSlice;
 use tower_lsp::{
-    jsonrpc::{Error, Result},
+    jsonrpc::Error,
     lsp_types::{self, Url},
 };
 use tree_sitter::{Node, TextProvider};
@@ -61,17 +61,15 @@ pub fn request_failed(msg: &str) -> Error {
     }
 }
 
-pub fn is_earthfile_ref_match(origin: &Url, earthfile_ref: &str, target_uri: &Url) -> Result<bool> {
-    let path =
-        origin.to_file_path().map_err(|_| request_failed("can't compute the earthfile path"))?;
-    let path = path
-        .parent()
-        .ok_or_else(|| request_failed("can't compute the current Earthfile parent"))?;
-    let path = path.join(earthfile_ref).join("Earthfile").clean().to_slash_lossy().to_string();
-    let target_path = target_uri
-        .to_file_path()
-        .map_err(|_| request_failed("can't compute the earthfile path"))?
-        .to_string_lossy()
-        .to_string();
-    Ok(glob_match(&path, &target_path))
+/// Tells whether earthfile_ref, found in the origin document, points to the target document.
+/// A document that is not a file, like an unsaved buffer, never matches.
+pub fn is_earthfile_ref_match(origin: &Url, earthfile_ref: &str, target_uri: &Url) -> bool {
+    let (Ok(origin), Ok(target)) = (origin.to_file_path(), target_uri.to_file_path()) else {
+        return false;
+    };
+    let Some(dir) = origin.parent() else {
+        return false;
+    };
+    let pattern = dir.join(earthfile_ref).join("Earthfile").clean().to_slash_lossy().to_string();
+    glob_match(&pattern, &target.to_slash_lossy())
 }

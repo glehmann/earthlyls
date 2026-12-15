@@ -34,7 +34,7 @@ pub fn goto_definition(
     let target_uris = if let Some(earthfile_ref_node) = origin_node.child_by_field_name("earthfile")
     {
         let earthfile_ref = doc.node_content(earthfile_ref_node);
-        backend.match_earthfile_ref(uri, &earthfile_ref)?
+        backend.match_earthfile_ref(uri, &earthfile_ref)
     } else {
         vec![uri.to_owned()]
     };

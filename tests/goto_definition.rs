@@ -55,3 +55,32 @@ async fn should_goto_multiple_definitions() {
     assert_eq!(definitions.len(), 2);
     // panic!("Don’t panic!");
 }
+
+#[tokio::test]
+async fn should_not_crash_on_unsaved_documents() {
+    let mut ctx = TestContext::new("simple");
+    ctx.initialize().await;
+    let uri = Url::parse("untitled:Untitled-1").unwrap();
+    ctx.notify::<notification::DidOpenTextDocument>(DidOpenTextDocumentParams {
+        text_document: TextDocumentItem {
+            uri: uri.clone(),
+            language_id: "earthfile".into(),
+            version: 1,
+            text: "VERSION 0.8\n\nfoo:\n  BUILD ./bar+docker\n".into(),
+        },
+    })
+    .await;
+    let res = ctx
+        .request::<request::GotoDefinition>(GotoDefinitionParams {
+            partial_result_params: PartialResultParams { partial_result_token: None },
+            text_document_position_params: TextDocumentPositionParams {
+                position: Position { line: 3, character: 14 },
+                text_document: TextDocumentIdentifier { uri },
+            },
+            work_done_progress_params: WorkDoneProgressParams { work_done_token: None },
+        })
+        .await
+        .unwrap();
+    // an empty list of links deserializes as an empty list of locations
+    assert_eq!(res, GotoDefinitionResponse::Array(Vec::new()));
+}

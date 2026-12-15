@@ -1,17 +1,14 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use clean_path::Clean;
 use dashmap::DashMap;
-use glob_match::glob_match;
-use path_slash::PathExt;
 use tower_lsp::lsp_types::request::{GotoDeclarationParams, GotoDeclarationResponse};
 use tower_lsp::{jsonrpc::Result, lsp_types::*, Client, LanguageServer};
 use tree_sitter::Parser;
 
 use crate::document::Document;
 use crate::error::{self, GlobResultExt, IOResultExt};
-use crate::util::request_failed;
+use crate::util::{is_earthfile_ref_match, request_failed};
 
 // #[derive(Debug)]
 pub struct Backend {
@@ -56,26 +53,12 @@ impl Backend {
         Ok(())
     }
 
-    pub fn match_earthfile_ref(&self, origin: &Url, earthfile_ref: &str) -> Result<Vec<Url>> {
-        let path = origin
-            .to_file_path()
-            .map_err(|_| request_failed("can't compute the earthfile path"))?;
-        let path = path
-            .parent()
-            .ok_or_else(|| request_failed("can't compute the current Earthfile parent"))?;
-        let path = path.join(earthfile_ref).join("Earthfile").clean().to_slash_lossy().to_string();
-        Ok(self
-            .docs
+    pub fn match_earthfile_ref(&self, origin: &Url, earthfile_ref: &str) -> Vec<Url> {
+        self.docs
             .iter()
             .map(|i| i.key().clone())
-            .flat_map(|uri| {
-                if glob_match(&path, &uri.to_file_path().unwrap().to_string_lossy()) {
-                    Some(uri)
-                } else {
-                    None
-                }
-            })
-            .collect())
+            .filter(|uri| is_earthfile_ref_match(origin, earthfile_ref, uri))
+            .collect()
     }
 
     pub async fn error(&self, message: impl AsRef<str>) {
