@@ -1,3 +1,4 @@
+use rayon::prelude::*;
 use ropey::Rope;
 use tower_lsp::lsp_types::{Diagnostic, Position, Range};
 use tree_sitter::{InputEdit, Node, Point, Tree};
@@ -30,7 +31,7 @@ impl Document {
             is_open: false,
             diagnostics: Vec::new(),
         };
-        doc.parse_bash(Vec::new());
+        doc.parse_bash(Vec::new(), 0..0);
         doc
     }
 
@@ -43,7 +44,7 @@ impl Document {
     pub fn full_update(&mut self, text: &str) {
         self.rope = Rope::from_str(text);
         self.tree = crate::parser::parse(&self.rope, None);
-        self.parse_bash(Vec::new());
+        self.parse_bash(Vec::new(), 0..0);
     }
 
     pub fn update(&mut self, range: Range, text: &str) {
@@ -73,21 +74,30 @@ impl Document {
         for tree in old_bash_trees.iter_mut() {
             tree.edit(&edit);
         }
-        self.parse_bash(old_bash_trees);
+        self.parse_bash(old_bash_trees, start_byte..new_end_byte);
     }
 
-    /// Parses the shell fragments of the document. When the number of fragments did not change,
-    /// the parser reuses the old trees, which must already include the edit of the document.
-    fn parse_bash(&mut self, old_trees: Vec<Tree>) {
+    /// Parses the shell fragments of the document. The old trees must already include the edit of
+    /// the document, whose new text is in the changed bytes. A fragment that the edit did not
+    /// change keeps its old tree, and the parser reuses the old tree of a changed fragment.
+    fn parse_bash(&mut self, old_trees: Vec<Tree>, changed: std::ops::Range<usize>) {
         let ranges: Vec<_> = descendants(self.tree.root_node())
             .filter(|node| node.kind() == "shell_fragment")
             .map(|node| node.range())
             .collect();
         let old_trees = if old_trees.len() == ranges.len() { old_trees } else { Vec::new() };
         self.bash_trees = ranges
-            .iter()
+            .par_iter()
             .enumerate()
-            .map(|(i, range)| crate::bash_parser::parse(&self.rope, old_trees.get(i), &[*range]))
+            .map(|(i, range)| match old_trees.get(i) {
+                Some(tree)
+                    if (range.end_byte < changed.start || range.start_byte > changed.end)
+                        && tree.included_ranges() == [*range] =>
+                {
+                    tree.clone()
+                }
+                old_tree => crate::bash_parser::parse(&self.rope, old_tree, &[*range]),
+            })
             .collect();
     }
 
