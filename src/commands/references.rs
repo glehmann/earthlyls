@@ -2,11 +2,11 @@ use std::sync::OnceLock;
 
 use clean_path::Clean;
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
-use tree_sitter::{Point, Query, QueryCursor, StreamingIterator};
+use tree_sitter::{Query, QueryCursor, StreamingIterator};
 
 use crate::{
     backend::Backend,
-    util::{is_earthfile_ref_match, request_failed, RopeProvider, ToLSPRange},
+    util::{is_earthfile_ref_match, request_failed, RopeProvider},
 };
 
 pub fn references(backend: &Backend, params: ReferenceParams) -> Result<Option<Vec<Location>>> {
@@ -57,7 +57,7 @@ pub fn references(backend: &Backend, params: ReferenceParams) -> Result<Option<V
                         name_capture.node.range()
                     };
 
-                res.push(Location { uri: other_uri.to_owned(), range: range.to_lsp_range() });
+                res.push(Location { uri: other_uri.to_owned(), range: other_doc.lsp_range(range) });
             }
         }
     }
@@ -68,7 +68,7 @@ fn get_target(backend: &Backend, params: &ReferenceParams) -> Result<Option<(Url
     let pos = &params.text_document_position.position;
     let uri = &params.text_document_position.text_document.uri;
     let doc = &backend.doc(uri)?;
-    let pos = Point { row: pos.line as usize, column: pos.character as usize };
+    let pos = doc.point(*pos);
 
     // some query stuff
     let query = target_and_ref_query();

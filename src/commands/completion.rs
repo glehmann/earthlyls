@@ -11,12 +11,10 @@ pub fn completion(
 ) -> Result<Option<CompletionResponse>> {
     let pos = &params.text_document_position.position;
     let uri = &params.text_document_position.text_document.uri;
-    let tree = &backend.doc(uri)?.tree;
-    let root_node = tree.root_node();
-    let pos = Point {
-        row: pos.line as usize,
-        column: if pos.character == 0 { 1 } else { pos.character } as usize,
-    };
+    let doc = &backend.doc(uri)?;
+    let root_node = doc.tree.root_node();
+    let pos = doc.point(*pos);
+    let pos = Point { column: pos.column.max(1), ..pos };
     let mut cursor = root_node.walk();
     while cursor.goto_first_child_for_point(pos).is_some() {}
     let mut node = cursor.node();

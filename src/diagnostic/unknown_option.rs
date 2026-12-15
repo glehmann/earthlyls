@@ -3,14 +3,14 @@ use std::sync::OnceLock;
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
 use tree_sitter::Query;
 
-use crate::{document::Document, util::ToLSPRange};
+use crate::document::Document;
 
 pub fn unknown_option(doc: &Document) -> Result<Vec<Diagnostic>> {
     Ok(doc
         .captures(unknown_option_query())
         .iter()
         .map(|node| Diagnostic {
-            range: node.range().to_lsp_range(),
+            range: doc.lsp_range(node.range()),
             message: "unknown option".to_string(),
             severity: Some(DiagnosticSeverity::ERROR),
             source: Some(super::SOURCE.to_string()),

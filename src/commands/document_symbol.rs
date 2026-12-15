@@ -4,11 +4,7 @@ use std::sync::OnceLock;
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
 use tree_sitter::{Node, Query, QueryCursor, StreamingIterator};
 
-use crate::{
-    backend::Backend,
-    document::Document,
-    util::{RopeProvider, ToLSPRange},
-};
+use crate::{backend::Backend, document::Document, util::RopeProvider};
 
 pub fn document_symbol(
     backend: &Backend,
@@ -44,7 +40,7 @@ pub fn symbols(uri: &Url, doc: &Document) -> Vec<SymbolInformation> {
             deprecated: None,
             location: Location {
                 uri: uri.to_owned(),
-                range: symbol_capture.node.range().to_lsp_range(),
+                range: doc.lsp_range(symbol_capture.node.range()),
             },
             container_name: if m.pattern_index == 0 {
                 None

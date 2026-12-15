@@ -4,10 +4,7 @@ use maplit::hashmap;
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
 use tree_sitter::{Query, QueryCursor, StreamingIterator};
 
-use crate::{
-    backend::Backend,
-    util::{RopeProvider, ToLSPRange, ToTSRange},
-};
+use crate::{backend::Backend, util::RopeProvider};
 
 pub const TOKEN_TYPES: [SemanticTokenType; 11] = [
     SemanticTokenType::COMMENT,
@@ -89,7 +86,7 @@ pub fn compute_semantic_tokens(
     let doc = &backend.doc(uri)?;
     let mut query_cursor = QueryCursor::new();
     if let Some(range) = range {
-        query_cursor.set_point_range(range.to_ts_range());
+        query_cursor.set_point_range(doc.ts_range(range));
     }
     let mut overlapping = Vec::new();
     // get the tokens from the earthfile tree
@@ -100,7 +97,7 @@ pub fn compute_semantic_tokens(
     );
     while let Some(m) = matches.next() {
         for c in m.captures() {
-            overlapping.push((c.node.range().to_lsp_range(), capture_to_token_idx()[&c.index]))
+            overlapping.push((doc.lsp_range(c.node.range()), capture_to_token_idx()[&c.index]))
         }
     }
     // get the tokens from the bash trees
@@ -113,7 +110,7 @@ pub fn compute_semantic_tokens(
         while let Some(m) = matches.next() {
             for c in m.captures() {
                 overlapping
-                    .push((c.node.range().to_lsp_range(), bash_capture_to_token_idx()[&c.index]))
+                    .push((doc.lsp_range(c.node.range()), bash_capture_to_token_idx()[&c.index]))
             }
         }
     }
@@ -132,7 +129,7 @@ pub fn compute_semantic_tokens(
         // only keep the first line of a token that covers several lines
         if r.start.line != r.end.line {
             r.end.line = r.start.line;
-            r.end.character = doc.rope.line(r.start.line as usize).len_chars() as u32;
+            r.end.character = doc.line_len_utf16(r.start.line as usize) as u32;
         }
         // find the tokens to update, if any
         let mut to_append: Vec<(Range, u32)> = Vec::new();

@@ -1,7 +1,7 @@
 use std::sync::OnceLock;
 
 use ropey::Rope;
-use tower_lsp::lsp_types::{Diagnostic, Range};
+use tower_lsp::lsp_types::{Diagnostic, Position, Range};
 use tree_sitter::{InputEdit, Node, Point, Query, QueryCursor, StreamingIterator, Tree};
 
 use crate::util::RopeProvider;
@@ -60,54 +60,26 @@ impl Document {
     }
 
     pub fn update(&mut self, range: Range, text: &str) {
-        // char indexes to update the rope
-        let start =
-            self.rope.line_to_char(range.start.line as usize) + range.start.character as usize;
-        let end = self.rope.line_to_char(range.end.line as usize) + range.end.character as usize;
-
-        // byte indexes to update the tree-sitter tree
-        let start_byte = self.rope.line_to_byte(range.start.line as usize)
-            + self
-                .rope
-                .line(range.start.line as usize)
-                .chars()
-                .take(range.start.character as usize)
-                .collect::<String>()
-                .len();
-        let old_end_byte = self.rope.line_to_byte(range.end.line as usize)
-            + self
-                .rope
-                .line(range.end.line as usize)
-                .chars()
-                .take(range.end.character as usize)
-                .collect::<String>()
-                .len();
-        let new_end_byte = start_byte + text.len();
+        let start_byte = self.byte(range.start);
+        let old_end_byte = self.byte(range.end);
+        let start_position = self.byte_to_point(start_byte);
+        let old_end_position = self.byte_to_point(old_end_byte);
 
         // update the rope
-        // self.rope.remove(start..end);
-        let end_rope = self.rope.split_off(end);
-        self.rope.split_off(start); // just discard the modified part
-        let edit_rope = Rope::from_str(text);
-
-        // new position to update the tree
-        let end_pos_line = self.rope.len_lines() + edit_rope.len_lines() - 2;
-        let end_pos_character = edit_rope.lines().last().unwrap().chars().len(); // TODO: remove that unwrap()?
-
-        // merge the start, edited and end ropes
-        self.rope.append(edit_rope);
-        self.rope.append(end_rope);
+        let start = self.rope.byte_to_char(start_byte);
+        self.rope.remove(start..self.rope.byte_to_char(old_end_byte));
+        self.rope.insert(start, text);
 
         // update the tree-sitter tree
-        let ie = InputEdit {
+        let new_end_byte = start_byte + text.len();
+        self.tree.edit(&InputEdit {
             start_byte,
             old_end_byte,
             new_end_byte,
-            start_position: Point::new(range.start.line as usize, range.start.character as usize),
-            old_end_position: Point::new(range.end.line as usize, range.end.character as usize),
-            new_end_position: Point::new(end_pos_line, end_pos_character),
-        };
-        self.tree.edit(&ie);
+            start_position,
+            old_end_position,
+            new_end_position: self.byte_to_point(new_end_byte),
+        });
         self.tree = crate::parser::parse_rope(&self.rope, Some(&self.tree));
         let ranges: Vec<_> =
             self.captures(shell_fragment_query()).iter().map(|node| node.range()).collect();
@@ -115,6 +87,55 @@ impl Document {
             .iter()
             .map(|range| crate::bash_parser::parse_rope(&self.rope, None, &[*range]))
             .collect();
+    }
+
+    /// Converts an LSP position, in UTF-16 code units, to a byte offset in the document.
+    /// A position past the end of a line or of the document is moved back to that end.
+    pub fn byte(&self, pos: Position) -> usize {
+        let line = (pos.line as usize).min(self.rope.len_lines() - 1);
+        let line_start = self.rope.line_to_char(line);
+        let character = (pos.character as usize).min(self.line_len_utf16(line));
+        let cu = self.rope.char_to_utf16_cu(line_start) + character;
+        self.rope.char_to_byte(self.rope.utf16_cu_to_char(cu))
+    }
+
+    /// The length of a line in UTF-16 code units, without its line break.
+    pub fn line_len_utf16(&self, line: usize) -> usize {
+        let text = self.rope.line(line);
+        let line_break =
+            text.chars_at(text.len_chars()).reversed().take_while(|c| *c == '\n' || *c == '\r');
+        text.len_utf16_cu() - line_break.count()
+    }
+
+    fn byte_to_point(&self, byte: usize) -> Point {
+        let row = self.rope.byte_to_line(byte);
+        Point::new(row, byte - self.rope.line_to_byte(row))
+    }
+
+    /// Converts an LSP position to a tree-sitter point, whose column is in bytes.
+    pub fn point(&self, pos: Position) -> Point {
+        self.byte_to_point(self.byte(pos))
+    }
+
+    /// Converts a tree-sitter point to an LSP position, whose character is in UTF-16 code units.
+    pub fn position(&self, point: Point) -> Position {
+        // in an ASCII document, a byte is a UTF-16 code unit, and ropey knows the length of the
+        // rope in bytes and in characters without scanning it
+        let character = if self.rope.len_bytes() == self.rope.len_chars() {
+            point.column
+        } else {
+            let line = self.rope.line(point.row);
+            line.char_to_utf16_cu(line.byte_to_char(point.column))
+        };
+        Position { line: point.row as u32, character: character as u32 }
+    }
+
+    pub fn lsp_range(&self, range: tree_sitter::Range) -> Range {
+        Range { start: self.position(range.start_point), end: self.position(range.end_point) }
+    }
+
+    pub fn ts_range(&self, range: Range) -> std::ops::Range<Point> {
+        self.point(range.start)..self.point(range.end)
     }
 
     pub fn captures<'doc>(&'doc self, query: &Query) -> Vec<Node<'doc>> {
@@ -197,5 +218,59 @@ mod tests {
         );
         assert_eq!(doc.rope, text[..]);
         assert_eq!(doc.tree.root_node().to_string(), EARTHFILE_TREE);
+    }
+
+    // "é" is two bytes and one UTF-16 code unit, "🦀" is four bytes and two UTF-16 code units
+    const NON_ASCII: &str = "VERSION 0.8\nfoo:\n    RUN echo é🦀 && true\n";
+
+    #[test]
+    fn should_convert_positions() {
+        let doc = Document::new(NON_ASCII);
+        let pos = Position { line: 2, character: 16 }; // just after the crab
+        let point = doc.point(pos);
+        assert_eq!(point, tree_sitter::Point::new(2, 19));
+        assert_eq!(doc.position(point), pos);
+        // a position past the end of a line stays on that line
+        assert_eq!(doc.point(Position { line: 1, character: 100 }), tree_sitter::Point::new(1, 4));
+        // a position past the end of the document goes to its end
+        assert_eq!(doc.byte(Position { line: 100, character: 0 }), NON_ASCII.len());
+    }
+
+    #[test]
+    fn should_update_after_non_ascii() {
+        let mut doc = Document::new(NON_ASCII);
+        // replace "true" with "false"
+        doc.update(
+            Range {
+                start: Position { line: 2, character: 20 },
+                end: Position { line: 2, character: 24 },
+            },
+            "false",
+        );
+        let text = NON_ASCII.replace("true", "false");
+        assert_eq!(doc.rope, text[..]);
+        let fresh = Document::new(&text);
+        assert_eq!(doc.tree.root_node().to_sexp(), fresh.tree.root_node().to_sexp());
+        assert_eq!(doc.tree.root_node().range(), fresh.tree.root_node().range());
+        assert_eq!(doc.bash_trees.len(), fresh.bash_trees.len());
+        for (t, f) in doc.bash_trees.iter().zip(fresh.bash_trees.iter()) {
+            assert_eq!(t.root_node().to_sexp(), f.root_node().to_sexp());
+        }
+    }
+
+    #[test]
+    fn should_update_across_lines() {
+        let mut doc = Document::new(NON_ASCII);
+        // join the last two lines, and add a new one
+        doc.update(
+            Range {
+                start: Position { line: 1, character: 4 },
+                end: Position { line: 2, character: 4 },
+            },
+            "\n  ARG é=1\n",
+        );
+        let text = "VERSION 0.8\nfoo:\n  ARG é=1\nRUN echo é🦀 && true\n";
+        assert_eq!(doc.rope, text);
+        assert_eq!(doc.tree.root_node().to_sexp(), Document::new(text).tree.root_node().to_sexp());
     }
 }

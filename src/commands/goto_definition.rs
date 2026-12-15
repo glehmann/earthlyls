@@ -1,9 +1,9 @@
 use std::sync::OnceLock;
 
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
-use tree_sitter::{Node, Point, Query};
+use tree_sitter::{Node, Query};
 
-use crate::{backend::Backend, util::ToLSPRange};
+use crate::backend::Backend;
 
 pub fn goto_definition(
     backend: &Backend,
@@ -13,7 +13,7 @@ pub fn goto_definition(
     let uri = &params.text_document_position_params.text_document.uri;
     let doc = &backend.doc(uri)?;
     let root_node = doc.tree.root_node();
-    let pos = Point { row: pos.line as usize, column: 1 + pos.character as usize };
+    let pos = doc.point(*pos);
     let mut cursor = root_node.walk();
     let mut origin_node: Option<Node> = None;
     while cursor.goto_first_child_for_point(pos).is_some() {
@@ -42,10 +42,10 @@ pub fn goto_definition(
         for node in target_doc.captures(target_name()) {
             if target_doc.node_content(node) == name {
                 res.push(LocationLink {
-                    origin_selection_range: Some(origin_node.range().to_lsp_range()),
+                    origin_selection_range: Some(doc.lsp_range(origin_node.range())),
                     target_uri: target_uri.to_owned(),
-                    target_range: node.range().to_lsp_range(), // TODO: this should probably be a different range
-                    target_selection_range: node.range().to_lsp_range(),
+                    target_range: target_doc.lsp_range(node.range()), // TODO: this should probably be a different range
+                    target_selection_range: target_doc.lsp_range(node.range()),
                 });
             }
         }

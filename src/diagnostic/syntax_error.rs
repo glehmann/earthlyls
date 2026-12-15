@@ -3,18 +3,18 @@ use std::sync::OnceLock;
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
 use tree_sitter::Query;
 
-use crate::{document::Document, util::ToLSPRange};
+use crate::document::Document;
 
 pub fn syntax_error(doc: &Document) -> Result<Vec<Diagnostic>> {
     Ok(drop_nested(doc.captures(syntax_error_query()).iter().map(|node| node.range()))
         .map(|range| Diagnostic {
-            range: range.to_lsp_range(),
+            range: doc.lsp_range(range),
             message: "syntax error".to_string(),
             severity: Some(DiagnosticSeverity::ERROR),
             ..Default::default()
         })
         .chain(doc.bash_captures(syntax_error_query()).iter().map(|node| Diagnostic {
-            range: node.range().to_lsp_range(),
+            range: doc.lsp_range(node.range()),
             message: "shell syntax error".to_string(),
             severity: Some(DiagnosticSeverity::ERROR),
             source: Some(super::SOURCE.to_string()),

@@ -3,14 +3,14 @@ use std::sync::OnceLock;
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
 use tree_sitter::Query;
 
-use crate::{document::Document, util::ToLSPRange};
+use crate::document::Document;
 
 pub fn deprecated_build_arg(doc: &Document) -> Result<Vec<Diagnostic>> {
     Ok(doc
         .captures(deprecated_build_arg_query())
         .iter()
         .map(|node| Diagnostic {
-            range: node.range().to_lsp_range(),
+            range: doc.lsp_range(node.range()),
             message: "--build-arg is deprecated. Use --<build-arg-key>=<build-arg-value> instead."
                 .to_string(),
             severity: Some(DiagnosticSeverity::WARNING),
