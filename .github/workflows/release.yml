@@ -6,27 +6,37 @@ on:
     tags:
     - "[0-9]+.[0-9]+.[0-9]+"
 
-# We need this to be able to create releases.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  # crates.io trusts this workflow to publish the crate, so the job needs no
+  # token: it gets a short-lived one from GitHub.
   package:
     name: Publish Rust package
     runs-on: ubuntu-latest
+    environment:
+      name: crates
+      url: https://crates.io/crates/earthlyls
+    permissions:
+      id-token: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Set up Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v1
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
       - name: remove editor dir from the package
         run: rm -rf editor
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
       - name: Publish to crates.io
         run: cargo publish
         env:
-          CARGO_REGISTRY_TOKEN: ${{secrets.CARGO_REGISTRY_TOKEN}}
+          CARGO_REGISTRY_TOKEN: ${{steps.auth.outputs.token}}
 
   # The create-release job runs purely to initialize the GitHub release itself,
   # and names the release after the `x.y.z` tag that was pushed. It's separate
@@ -34,11 +44,15 @@ jobs:
   create-release:
     name: create-release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Get the release version from the tag
         if: env.VERSION == ''
-        run: echo "VERSION=${{ github.ref_name }}" >> $GITHUB_ENV
+        run: echo "VERSION=$GITHUB_REF_NAME" >> $GITHUB_ENV
       - name: Show the version
         run: |
           echo "version is: $VERSION"
@@ -60,6 +74,8 @@ jobs:
     name: build-release
     needs: ['create-release']
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
     env:
       # For some builds, we use cross to test on 32-bit and big-endian
       # systems.
@@ -74,6 +90,7 @@ jobs:
       CROSS_VERSION: v0.2.5
       # Emit backtraces on panics.
       RUST_BACKTRACE: 1
+      VERSION: ${{ needs.create-release.outputs.version }}
     strategy:
       fail-fast: false
       matrix:
@@ -116,10 +133,12 @@ jobs:
             target: x86_64-pc-windows-msvc
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        persist-credentials: false
 
     - name: Install Rust
-      uses: dtolnay/rust-toolchain@master
+      uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
       with:
         toolchain: ${{ matrix.rust }}
         target: ${{ matrix.target }}
@@ -163,7 +182,7 @@ jobs:
         fi
         echo "BIN=$bin" >> $GITHUB_ENV
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       if: contains(fromJSON('["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-musl", "x86_64-pc-windows-msvc"]'), matrix.target)
       with:
         name: ${{ matrix.target }}
@@ -173,8 +192,7 @@ jobs:
     - name: Determine archive name
       shell: bash
       run: |
-        version="${{ needs.create-release.outputs.version }}"
-        echo "ARCHIVE=earthlyls-$version-${{ matrix.build }}" >> $GITHUB_ENV
+        echo "ARCHIVE=earthlyls-$VERSION-${{ matrix.build }}" >> $GITHUB_ENV
 
     - name: Creating directory for archive
       shell: bash
@@ -206,27 +224,32 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       shell: bash
       run: |
-        version="${{ needs.create-release.outputs.version }}"
-        gh release upload "$version" ${{ env.ASSET }} ${{ env.ASSET_SUM }}
+        gh release upload "$VERSION" "$ASSET" "$ASSET_SUM"
 
   vscode-extension:
     runs-on: ubuntu-latest
     needs: [build-release, create-release]
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.create-release.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: aarch64-apple-darwin
       - run: mv earthlyls ./editor/vscode/server/earthlyls-macos-arm64
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: x86_64-apple-darwin
       - run: mv earthlyls ./editor/vscode/server/earthlyls-macos-amd64
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: x86_64-unknown-linux-musl
       - run: mv earthlyls ./editor/vscode/server/earthlyls-linux-amd64
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: x86_64-pc-windows-msvc
       - run: mv earthlyls.exe ./editor/vscode/server/earthlyls-windows-amd64.exe
@@ -237,11 +260,11 @@ jobs:
           chmod a+x server/*
           npm ci
           npx vsce package
-          shasum -a 256 *.vsix > earthlyls-${{ needs.create-release.outputs.version }}.vsix.sha256
+          shasum -a 256 *.vsix > "earthlyls-$VERSION.vsix.sha256"
           npx vsce publish -i *.vsix
       - name: Upload release archive
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          gh release upload "${{ needs.create-release.outputs.version }}" editor/vscode/*.vsix*
+          gh release upload "$VERSION" editor/vscode/*.vsix*
