@@ -29,9 +29,7 @@ impl Backend {
                 self.error(format!("can't load {name} workspace documents: {e}")).await;
             }
         }
-        if let Err(e) = crate::diagnostic::publish_diagnostics(self).await {
-            self.error(format!("can't publish diagnostic: {e}")).await;
-        }
+        self.publish_diagnostics(self.docs.iter().map(|i| i.key().clone()).collect()).await;
     }
 
     pub fn load_workspace_docs(&self, dir: &Path) -> error::Result<()> {
@@ -57,6 +55,12 @@ impl Backend {
             .map(|i| i.key().clone())
             .filter(|uri| is_earthfile_ref_match(origin, earthfile_ref, uri))
             .collect()
+    }
+
+    pub async fn publish_diagnostics(&self, uris: Vec<Url>) {
+        if let Err(e) = crate::diagnostic::publish_diagnostics(self, uris).await {
+            self.error(format!("can't publish diagnostics: {e}")).await;
+        }
     }
 
     pub async fn error(&self, message: impl AsRef<str>) {
@@ -169,13 +173,9 @@ impl LanguageServer for Backend {
 
     async fn did_open(&self, params: DidOpenTextDocumentParams) {
         let now = Instant::now();
-        self.docs.insert(
-            params.text_document.uri.to_owned(),
-            Document::open(&params.text_document.text),
-        );
-        if let Err(e) = crate::diagnostic::publish_diagnostics(self).await {
-            self.error(format!("can't publish diagnostic: {e}")).await;
-        }
+        let uri = params.text_document.uri;
+        self.docs.insert(uri.clone(), Document::open(&params.text_document.text));
+        self.publish_diagnostics(vec![uri]).await;
         self.info(format!("did_open() run in {:.2?}", now.elapsed())).await;
     }
 
@@ -197,9 +197,7 @@ impl LanguageServer for Backend {
                 self.info(format!("created document {uri}")).await;
             }
         }
-        if let Err(e) = crate::diagnostic::publish_diagnostics(self).await {
-            self.error(format!("can't publish diagnostic: {e}")).await;
-        }
+        self.publish_diagnostics(vec![uri]).await;
         self.info(format!("did_change() run in {:.2?}", now.elapsed())).await;
     }
 
@@ -211,6 +209,7 @@ impl LanguageServer for Backend {
 
     async fn did_change_watched_files(&self, params: DidChangeWatchedFilesParams) {
         let now = Instant::now();
+        let mut uris = Vec::new();
         for event in params.changes {
             match event.typ {
                 FileChangeType::CREATED => {
@@ -227,6 +226,7 @@ impl LanguageServer for Backend {
                     };
                     self.docs.insert(event.uri.to_owned(), Document::new(&content));
                     self.info(format!("loaded document {}", event.uri)).await;
+                    uris.push(event.uri);
                 }
                 FileChangeType::CHANGED => {
                     let Ok(path) = event.uri.to_file_path() else {
@@ -246,17 +246,21 @@ impl LanguageServer for Backend {
                         self.docs.insert(event.uri.to_owned(), Document::new(&content));
                     }
                     self.info(format!("(re)loaded document {}", event.uri)).await;
+                    uris.push(event.uri);
                 }
                 FileChangeType::DELETED => {
-                    self.docs.remove(&event.uri);
+                    if let Some((uri, doc)) = self.docs.remove(&event.uri) {
+                        // clear the diagnostics the client still displays for that document
+                        if !doc.diagnostics.is_empty() {
+                            self.client.publish_diagnostics(uri, Vec::new(), None).await;
+                        }
+                    }
                     self.info(format!("removed document {}", event.uri)).await;
                 }
                 _ => self.warn(format!("unsupported file change type: {:?}", event.typ)).await,
             }
         }
-        if let Err(e) = crate::diagnostic::publish_diagnostics(self).await {
-            self.error(format!("can't publish diagnostics: {e}")).await;
-        }
+        self.publish_diagnostics(uris).await;
         self.info(format!("did_change_watched_files() run in {:.2?}", now.elapsed())).await;
     }
 

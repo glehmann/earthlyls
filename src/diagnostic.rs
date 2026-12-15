@@ -19,19 +19,22 @@ pub fn doc_diagnostics(doc: &Document) -> Result<Vec<Diagnostic>> {
     Ok(ds)
 }
 
-pub async fn publish_diagnostics(backend: &Backend) -> Result<()> {
+/// Publishes the diagnostics of the given documents that changed since the last time.
+pub async fn publish_diagnostics(backend: &Backend, uris: Vec<Url>) -> Result<()> {
     // decouple the collection of diagnostics to publish and the actual publishing in order to not hold a reference to
     // a dashmap element during an await call — it may lead to a dead lock
     // it may be interesting to look at alternatives like scc, memo_map, c-map, async-map, …
     // see: https://github.com/xacrimon/dashmap/issues/150
-    let res = backend
-        .docs
-        .par_iter_mut()
-        .map(|mut item| {
-            let uri = item.key().to_owned();
-            let ds = doc_diagnostics(item.value())?;
-            if ds != item.diagnostics {
-                item.diagnostics.clone_from(&ds);
+    let res = uris
+        .into_par_iter()
+        .map(|uri| {
+            let Some(mut doc) = backend.docs.get_mut(&uri) else {
+                return Ok(None);
+            };
+            let ds = doc_diagnostics(&doc)?;
+            if ds != doc.diagnostics {
+                doc.diagnostics.clone_from(&ds);
+                drop(doc);
                 Ok(Some((uri, ds)))
             } else {
                 Ok(None)
