@@ -207,6 +207,10 @@ jobs:
         with:
           name: x86_64-pc-windows-msvc
       - run: mv earthlyls.exe ./editor/vscode/server/earthlyls-windows-amd64.exe
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
       - run: |
           cd editor/vscode
           chmod a+x server/*
