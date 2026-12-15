@@ -32,7 +32,7 @@ impl Document {
             is_open: false,
             diagnostics: Vec::new(),
         };
-        doc.parse_bash();
+        doc.parse_bash(Vec::new());
         doc
     }
 
@@ -45,7 +45,7 @@ impl Document {
     pub fn full_update(&mut self, text: &str) {
         self.rope = Rope::from_str(text);
         self.tree = crate::parser::parse(&self.rope, None);
-        self.parse_bash();
+        self.parse_bash(Vec::new());
     }
 
     pub fn update(&mut self, range: Range, text: &str) {
@@ -61,24 +61,33 @@ impl Document {
 
         // update the tree-sitter tree
         let new_end_byte = start_byte + text.len();
-        self.tree.edit(&InputEdit {
+        let edit = InputEdit {
             start_byte,
             old_end_byte,
             new_end_byte,
             start_position,
             old_end_position,
             new_end_position: self.byte_to_point(new_end_byte),
-        });
+        };
+        self.tree.edit(&edit);
         self.tree = crate::parser::parse(&self.rope, Some(&self.tree));
-        self.parse_bash();
+        let mut old_bash_trees = std::mem::take(&mut self.bash_trees);
+        for tree in old_bash_trees.iter_mut() {
+            tree.edit(&edit);
+        }
+        self.parse_bash(old_bash_trees);
     }
 
-    fn parse_bash(&mut self) {
+    /// Parses the shell fragments of the document. When the number of fragments did not change,
+    /// the parser reuses the old trees, which must already include the edit of the document.
+    fn parse_bash(&mut self, old_trees: Vec<Tree>) {
         let ranges: Vec<_> =
             self.captures(shell_fragment_query()).iter().map(|node| node.range()).collect();
+        let old_trees = if old_trees.len() == ranges.len() { old_trees } else { Vec::new() };
         self.bash_trees = ranges
             .iter()
-            .map(|range| crate::bash_parser::parse(&self.rope, None, &[*range]))
+            .enumerate()
+            .map(|(i, range)| crate::bash_parser::parse(&self.rope, old_trees.get(i), &[*range]))
             .collect();
     }
 
@@ -265,5 +274,44 @@ mod tests {
         let text = "VERSION 0.8\nfoo:\n  ARG é=1\nRUN echo é🦀 && true\n";
         assert_eq!(doc.rope, text);
         assert_eq!(doc.tree.root_node().to_sexp(), Document::new(text).tree.root_node().to_sexp());
+    }
+
+    fn assert_same_trees(doc: &Document, text: &str) {
+        let fresh = Document::new(text);
+        assert_eq!(doc.rope, text);
+        assert_eq!(doc.tree.root_node().to_sexp(), fresh.tree.root_node().to_sexp());
+        assert_eq!(doc.bash_trees.len(), fresh.bash_trees.len());
+        for (t, f) in doc.bash_trees.iter().zip(fresh.bash_trees.iter()) {
+            assert_eq!(t.root_node().to_sexp(), f.root_node().to_sexp());
+            assert_eq!(t.root_node().range(), f.root_node().range());
+        }
+    }
+
+    #[test]
+    fn should_update_bash_trees() {
+        let text = "VERSION 0.8\nfoo:\n    RUN echo a\n    RUN ls | wc -l\n";
+        let mut doc = Document::new(text);
+        // edit the first fragment, which moves the second one
+        let range = Range {
+            start: Position { line: 2, character: 13 },
+            end: Position { line: 2, character: 14 },
+        };
+        doc.update(range, "if true; then echo b; fi");
+        assert_same_trees(&doc, &text.replace("echo a", "echo if true; then echo b; fi"));
+        // add a fragment
+        let range = Range {
+            start: Position { line: 2, character: 0 },
+            end: Position { line: 2, character: 0 },
+        };
+        doc.update(range, "    RUN true\n");
+        let text = "VERSION 0.8\nfoo:\n    RUN true\n    RUN echo if true; then echo b; fi\n    RUN ls | wc -l\n";
+        assert_same_trees(&doc, text);
+        // break the syntax of a fragment
+        let range = Range {
+            start: Position { line: 3, character: 27 },
+            end: Position { line: 3, character: 37 },
+        };
+        doc.update(range, "");
+        assert_same_trees(&doc, &text.replace("echo b; fi", ""));
     }
 }
