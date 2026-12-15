@@ -22,29 +22,38 @@ impl Backend {
         Backend { client, version, docs: Default::default(), workspaces: Default::default() }
     }
 
-    pub async fn load_workspaces_docs(&self) {
-        for item in self.workspaces.iter() {
-            let dir = item.value();
-            let name = item.key();
-            if let Err(e) = self.load_workspace_docs(dir) {
-                self.error(format!("can't load {name} workspace documents: {e}")).await;
+    /// Loads the documents of the given workspaces, and publishes their diagnostics.
+    pub async fn load_workspaces_docs(&self, workspaces: Vec<(String, PathBuf)>) {
+        let mut uris = Vec::new();
+        for (name, dir) in workspaces {
+            match self.load_workspace_docs(&dir) {
+                Ok(mut loaded) => uris.append(&mut loaded),
+                Err(e) => self.error(format!("can't load {name} workspace documents: {e}")).await,
             }
         }
-        self.publish_diagnostics(self.docs.iter().map(|i| i.key().clone()).collect()).await;
+        self.publish_diagnostics(uris).await;
     }
 
-    pub fn load_workspace_docs(&self, dir: &Path) -> error::Result<()> {
+    /// Loads the Earthfiles found in dir, except the ones opened in the editor, and returns their
+    /// URIs.
+    pub fn load_workspace_docs(&self, dir: &Path) -> error::Result<Vec<Url>> {
         let glob_expr = dir.join("**").join("Earthfile").to_string_lossy().to_string();
         let paths: Vec<_> = glob::glob(&glob_expr).glob_ctx(&glob_expr)?.collect();
-        paths.into_par_iter().try_for_each(|path| {
-            let path = path?;
-            self.docs.insert(
-                Url::from_file_path(&path)
-                    .map_err(|_| error::EarthlylsError::PathToUrl { path: path.to_owned() })?,
-                Document::new(&std::fs::read_to_string(&path).path_ctx(path)?),
-            );
-            Ok(())
-        })
+        let uris = paths
+            .into_par_iter()
+            .map(|path| {
+                let path = path?;
+                let uri = Url::from_file_path(&path)
+                    .map_err(|_| error::EarthlylsError::PathToUrl { path: path.to_owned() })?;
+                if self.docs.get(&uri).is_some_and(|doc| doc.is_open) {
+                    return Ok(None);
+                }
+                let doc = Document::new(&std::fs::read_to_string(&path).path_ctx(path)?);
+                self.docs.insert(uri.clone(), doc);
+                Ok(Some(uri))
+            })
+            .collect::<error::Result<Vec<_>>>()?;
+        Ok(uris.into_iter().flatten().collect())
     }
 
     pub fn doc(&self, uri: &Url) -> Result<Ref<'_, Url, Document>> {
@@ -173,7 +182,9 @@ impl LanguageServer for Backend {
 
     async fn initialized(&self, _: InitializedParams) {
         let now = Instant::now();
-        self.load_workspaces_docs().await;
+        let workspaces =
+            self.workspaces.iter().map(|i| (i.key().clone(), i.value().clone())).collect();
+        self.load_workspaces_docs(workspaces).await;
         self.info(format!("initialized() run in {:.2?}", now.elapsed())).await;
     }
 
@@ -226,6 +237,44 @@ impl LanguageServer for Backend {
             }
             None => self.remove_doc(&uri).await,
         }
+    }
+
+    async fn did_change_workspace_folders(&self, params: DidChangeWorkspaceFoldersParams) {
+        let now = Instant::now();
+        for folder in params.event.removed {
+            let Some((_, dir)) = self.workspaces.remove(&folder.name) else {
+                continue;
+            };
+            // forget the documents of that folder, except the opened ones and the ones in another
+            // workspace folder
+            let uris: Vec<_> = self
+                .docs
+                .iter()
+                .filter(|item| {
+                    !item.is_open
+                        && item.key().to_file_path().is_ok_and(|path| {
+                            path.starts_with(&dir)
+                                && !self.workspaces.iter().any(|w| path.starts_with(w.value()))
+                        })
+                })
+                .map(|item| item.key().clone())
+                .collect();
+            for uri in uris {
+                self.remove_doc(&uri).await;
+            }
+        }
+        let mut workspaces = Vec::new();
+        for folder in params.event.added {
+            match folder.uri.to_file_path() {
+                Ok(dir) => {
+                    self.workspaces.insert(folder.name.clone(), dir.clone());
+                    workspaces.push((folder.name, dir));
+                }
+                Err(_) => self.error(format!("can't convert {} to file path", folder.uri)).await,
+            }
+        }
+        self.load_workspaces_docs(workspaces).await;
+        self.info(format!("did_change_workspace_folders() run in {:.2?}", now.elapsed())).await;
     }
 
     async fn did_change_watched_files(&self, params: DidChangeWatchedFilesParams) {
