@@ -16,31 +16,23 @@ pub struct Document {
 
 impl Default for Document {
     fn default() -> Self {
-        Document {
-            rope: Rope::new(),
-            tree: crate::parser::parse("", None),
-            bash_trees: Vec::new(),
-            is_open: false,
-            diagnostics: Vec::new(),
-        }
+        Self::new("")
     }
 }
 
 impl Document {
     pub fn new(text: &str) -> Self {
-        // just start with an empty bash tree, then get the shell fragment ranges to use with the bash parser
-        // and set the actual bash tree
+        // just start with no bash tree, then get the shell fragment ranges to use with the bash parser
+        // and set the actual bash trees
+        let rope = Rope::from_str(text);
         let mut doc = Document {
-            rope: Rope::from_str(text),
-            tree: crate::parser::parse(text, None),
+            tree: crate::parser::parse(&rope, None),
+            rope,
             bash_trees: Vec::new(),
             is_open: false,
             diagnostics: Vec::new(),
         };
-        let ranges: Vec<_> =
-            doc.captures(shell_fragment_query()).iter().map(|node| node.range()).collect();
-        doc.bash_trees =
-            ranges.iter().map(|range| crate::bash_parser::parse(text, None, &[*range])).collect();
+        doc.parse_bash();
         doc
     }
 
@@ -52,11 +44,8 @@ impl Document {
 
     pub fn full_update(&mut self, text: &str) {
         self.rope = Rope::from_str(text);
-        self.tree = crate::parser::parse(text, None);
-        let ranges: Vec<_> =
-            self.captures(shell_fragment_query()).iter().map(|node| node.range()).collect();
-        self.bash_trees =
-            ranges.iter().map(|range| crate::bash_parser::parse(text, None, &[*range])).collect();
+        self.tree = crate::parser::parse(&self.rope, None);
+        self.parse_bash();
     }
 
     pub fn update(&mut self, range: Range, text: &str) {
@@ -80,12 +69,16 @@ impl Document {
             old_end_position,
             new_end_position: self.byte_to_point(new_end_byte),
         });
-        self.tree = crate::parser::parse_rope(&self.rope, Some(&self.tree));
+        self.tree = crate::parser::parse(&self.rope, Some(&self.tree));
+        self.parse_bash();
+    }
+
+    fn parse_bash(&mut self) {
         let ranges: Vec<_> =
             self.captures(shell_fragment_query()).iter().map(|node| node.range()).collect();
         self.bash_trees = ranges
             .iter()
-            .map(|range| crate::bash_parser::parse_rope(&self.rope, None, &[*range]))
+            .map(|range| crate::bash_parser::parse(&self.rope, None, &[*range]))
             .collect();
     }
 

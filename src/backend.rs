@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use dashmap::{mapref::one::Ref, DashMap};
+use rayon::prelude::*;
 use tower_lsp::lsp_types::request::{GotoDeclarationParams, GotoDeclarationResponse};
 use tower_lsp::{jsonrpc::Result, lsp_types::*, Client, LanguageServer};
 
@@ -34,15 +35,16 @@ impl Backend {
 
     pub fn load_workspace_docs(&self, dir: &Path) -> error::Result<()> {
         let glob_expr = dir.join("**").join("Earthfile").to_string_lossy().to_string();
-        for f in glob::glob(&glob_expr).glob_ctx(&glob_expr)? {
-            let path = f?;
+        let paths: Vec<_> = glob::glob(&glob_expr).glob_ctx(&glob_expr)?.collect();
+        paths.into_par_iter().try_for_each(|path| {
+            let path = path?;
             self.docs.insert(
                 Url::from_file_path(&path)
                     .map_err(|_| error::EarthlylsError::PathToUrl { path: path.to_owned() })?,
                 Document::new(&std::fs::read_to_string(&path).path_ctx(path)?),
             );
-        }
-        Ok(())
+            Ok(())
+        })
     }
 
     pub fn doc(&self, uri: &Url) -> Result<Ref<'_, Url, Document>> {

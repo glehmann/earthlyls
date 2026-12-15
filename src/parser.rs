@@ -1,42 +1,33 @@
+use std::cell::RefCell;
+
 use ropey::Rope;
 use tree_sitter::{Language, Parser, Point, Tree};
 
-use std::sync::{Arc, Mutex, OnceLock};
-
-fn parser() -> &'static Arc<Mutex<Parser>> {
-    static HASHMAP: OnceLock<Arc<Mutex<Parser>>> = OnceLock::new();
-    HASHMAP.get_or_init(|| {
-        let mut parser = Parser::new();
-        parser
-            .set_language(&tree_sitter_earthfile::language())
-            .expect("Unable to load the earthfile language");
-        Arc::new(Mutex::new(parser))
-    })
+thread_local! {
+    // each thread gets its own parser, so that several threads can parse at the same time
+    static PARSER: RefCell<Parser> = RefCell::new(new_parser(&language()));
 }
 
 pub fn language() -> Language {
     tree_sitter_earthfile::language()
 }
 
-pub fn parse(text: impl AsRef<[u8]>, old_tree: Option<&Tree>) -> Tree {
-    parser().lock().unwrap().parse(text, old_tree).unwrap()
+pub fn new_parser(language: &Language) -> Parser {
+    let mut parser = Parser::new();
+    parser.set_language(language).expect("Unable to load the language");
+    parser
 }
 
-pub fn parse_rope(rope: &Rope, old_tree: Option<&Tree>) -> Tree {
-    parser()
-        .lock()
-        .unwrap()
-        .parse_with_options(
-            &mut |byte: usize, _pos: Point| -> &[u8] {
-                if let Some((text, byte_idx, _, _)) = rope.get_chunk_at_byte(byte) {
-                    let start = byte - byte_idx;
-                    &text.as_bytes()[start..]
-                } else {
-                    &[]
-                }
-            },
-            old_tree,
-            None,
-        )
-        .unwrap()
+pub fn parse(rope: &Rope, old_tree: Option<&Tree>) -> Tree {
+    PARSER.with_borrow_mut(|parser| {
+        parser.parse_with_options(&mut read_rope(rope), old_tree, None).unwrap()
+    })
+}
+
+/// Returns a callback that gives the text of the rope to a tree-sitter parser, chunk by chunk.
+pub fn read_rope<'a>(rope: &'a Rope) -> impl FnMut(usize, Point) -> &'a [u8] {
+    move |byte, _| match rope.get_chunk_at_byte(byte) {
+        Some((text, start, _, _)) => &text.as_bytes()[byte - start..],
+        None => &[],
+    }
 }
