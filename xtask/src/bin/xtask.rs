@@ -1,8 +1,8 @@
 use std::io::Write;
 
 use clap::{Args, Parser};
-use toml_edit::{value, DocumentMut};
-use xshell::{cmd, Shell};
+use toml_edit::{DocumentMut, value};
+use xshell::{Shell, cmd};
 
 /// Utility commands
 #[derive(Parser, Debug)]

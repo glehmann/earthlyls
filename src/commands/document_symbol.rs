@@ -1,6 +1,6 @@
 #![allow(deprecated)]
 use std::collections::HashMap;
-use std::sync::{atomic::Ordering, OnceLock};
+use std::sync::{OnceLock, atomic::Ordering};
 
 use tower_lsp::{jsonrpc::Result, lsp_types::*};
 use tree_sitter::{Node, Query, QueryCursor, StreamingIterator};
@@ -110,9 +110,5 @@ fn symbol_query() -> &'static Query {
 /// Returns the target that contains the node, if any.
 fn target(node: Node) -> Option<Node> {
     let parent = node.parent()?;
-    if parent.grammar_name() == "target" {
-        Some(parent)
-    } else {
-        target(parent)
-    }
+    if parent.grammar_name() == "target" { Some(parent) } else { target(parent) }
 }

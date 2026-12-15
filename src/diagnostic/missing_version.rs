@@ -6,17 +6,11 @@ use tree_sitter::Query;
 use crate::document::Document;
 
 pub fn missing_version(doc: &Document) -> Result<Vec<Diagnostic>> {
-    let captures = doc.captures(version_query());
     // make sure to find a VERSION command at the root of the file
-    let mut ok = false;
-    for node in captures {
-        if let Some(parent) = node.parent() {
-            if parent.grammar_name() == "source_file" {
-                ok = true;
-            }
-        }
-    }
-    if ok {
+    let at_root = |node: &tree_sitter::Node| {
+        node.parent().is_some_and(|parent| parent.grammar_name() == "source_file")
+    };
+    if doc.captures(version_query()).iter().any(at_root) {
         Ok(Vec::new())
     } else {
         Ok(vec![Diagnostic {

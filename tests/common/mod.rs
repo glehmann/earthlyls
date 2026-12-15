@@ -9,12 +9,12 @@ use std::path::Path;
 
 use fs_extra::dir::CopyOptions;
 use temp_dir::TempDir;
-use tokio::io::{duplex, AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, DuplexStream};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, DuplexStream, duplex};
 use tower_lsp::lsp_types::notification::Notification;
 use tower_lsp::lsp_types::{
     InitializedParams, Registration, RegistrationParams, Url, WorkspaceFolder,
 };
-use tower_lsp::{jsonrpc, lsp_types, lsp_types::request::Request, LspService, Server};
+use tower_lsp::{LspService, Server, jsonrpc, lsp_types, lsp_types::request::Request};
 
 use earthlyls::backend::Backend;
 

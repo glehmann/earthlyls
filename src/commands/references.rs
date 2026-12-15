@@ -6,7 +6,7 @@ use tree_sitter::{Query, QueryCursor, StreamingIterator};
 
 use crate::{
     backend::Backend,
-    util::{is_earthfile_ref_match, request_failed, RopeProvider},
+    util::{RopeProvider, is_earthfile_ref_match, request_failed},
 };
 
 pub fn references(backend: &Backend, params: ReferenceParams) -> Result<Option<Vec<Location>>> {

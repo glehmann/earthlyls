@@ -32,11 +32,7 @@ pub fn completion(
         keyword_res
     } else if node.grammar_name() == "ERROR" {
         if let Some(child) = node.child(0) {
-            if COMMAND_KEYWORDS.contains(&child.grammar_name()) {
-                Ok(None)
-            } else {
-                keyword_res
-            }
+            if COMMAND_KEYWORDS.contains(&child.grammar_name()) { Ok(None) } else { keyword_res }
         } else {
             keyword_res
         }

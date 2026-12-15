@@ -117,11 +117,7 @@ pub fn compute_semantic_tokens(
     // reorder the tokens based on the start position
     overlapping.sort_by(|x, y| {
         let start_res = x.0.start.cmp(&y.0.start);
-        if start_res != Ordering::Equal {
-            start_res
-        } else {
-            x.0.end.cmp(&y.0.end)
-        }
+        if start_res != Ordering::Equal { start_res } else { x.0.end.cmp(&y.0.end) }
     });
     // rework the tokens to avoid any overlapping range
     let mut consecutive: Vec<(Range, u32)> = Vec::new();
@@ -175,11 +171,7 @@ pub fn compute_semantic_tokens(
         to_append.push((r, t));
         to_append.sort_by(|x, y| {
             let start_res = x.0.start.cmp(&y.0.start);
-            if start_res != Ordering::Equal {
-                start_res
-            } else {
-                x.0.end.cmp(&y.0.end)
-            }
+            if start_res != Ordering::Equal { start_res } else { x.0.end.cmp(&y.0.end) }
         });
         consecutive.truncate(consecutive.len() - to_drop);
         consecutive.append(&mut to_append);

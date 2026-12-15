@@ -2,10 +2,10 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
-use dashmap::{mapref::one::Ref, DashMap};
+use dashmap::{DashMap, mapref::one::Ref};
 use rayon::prelude::*;
 use tower_lsp::lsp_types::request::{GotoDeclarationParams, GotoDeclarationResponse};
-use tower_lsp::{jsonrpc::Result, lsp_types::*, Client, LanguageServer};
+use tower_lsp::{Client, LanguageServer, jsonrpc::Result, lsp_types::*};
 
 use crate::document::Document;
 use crate::error::{self, GlobResultExt, IOResultExt};
@@ -262,11 +262,11 @@ impl LanguageServer for Backend {
         let uri = params.text_document.uri;
         for change in params.content_changes {
             let mut updated = false;
-            if let Some(range) = change.range {
-                if let Some(mut doc) = self.docs.get_mut(&uri) {
-                    doc.update(range, &change.text);
-                    updated = true;
-                }
+            if let Some(range) = change.range
+                && let Some(mut doc) = self.docs.get_mut(&uri)
+            {
+                doc.update(range, &change.text);
+                updated = true;
             }
             if updated {
                 self.debug(format!("updated document {uri}")).await;
