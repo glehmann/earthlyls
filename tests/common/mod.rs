@@ -171,6 +171,14 @@ impl TestContext {
     }
 
     pub async fn initialize(&mut self) {
+        self.initialize_with(|_| {}).await
+    }
+
+    /// Initializes the server, with the client capabilities changed by f.
+    pub async fn initialize_with(
+        &mut self,
+        f: impl FnOnce(&mut <lsp_types::request::Initialize as Request>::Params),
+    ) {
         // a real set of initialize param from helix. We just have to change the workspace configuration
         let initialize = r#"{
         "capabilities": {
@@ -321,6 +329,7 @@ impl TestContext {
         initialize.root_uri = Some(workspace_url.clone());
         initialize.workspace_folders =
             Some(vec![WorkspaceFolder { name: "tmp".to_owned(), uri: workspace_url.clone() }]);
+        f(&mut initialize);
         self.request::<lsp_types::request::Initialize>(initialize).await;
         self.notify::<lsp_types::notification::Initialized>(InitializedParams {}).await;
     }

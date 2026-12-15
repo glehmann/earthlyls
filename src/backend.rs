@@ -19,6 +19,8 @@ pub struct Backend {
     pub workspaces: DashMap<String, PathBuf>,
     /// Whether the client can watch the files for the server.
     pub can_watch_files: AtomicBool,
+    /// Whether the client can show the symbols of a document as a tree.
+    pub hierarchical_symbols: AtomicBool,
 }
 
 impl Backend {
@@ -30,6 +32,7 @@ impl Backend {
             docs: Default::default(),
             workspaces: Default::default(),
             can_watch_files: Default::default(),
+            hierarchical_symbols: Default::default(),
         }
     }
 
@@ -137,6 +140,13 @@ impl Backend {
 impl LanguageServer for Backend {
     async fn initialize(&self, params: InitializeParams) -> Result<InitializeResult> {
         let now = Instant::now();
+        let hierarchical_symbols = params
+            .capabilities
+            .text_document
+            .as_ref()
+            .and_then(|t| t.document_symbol.as_ref())
+            .and_then(|s| s.hierarchical_document_symbol_support);
+        self.hierarchical_symbols.store(hierarchical_symbols == Some(true), Ordering::Relaxed);
         let can_watch_files = params
             .capabilities
             .workspace
