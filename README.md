@@ -77,6 +77,8 @@ On a macbook air m1, `earthlyls` loads the 178 `Earthfile` in the `earthly` repo
 in 51.95ms. A simple "go to definition" runs under a millisecond. A "go to reference", which searchs in all the
 `Earthfile` in the workspace, runs in 18.61ms.
 
+Run `earthlyls --verbose` to log the time of each request in the editor.
+
 
 ## I like earthlyls. How do I say thanks?
 

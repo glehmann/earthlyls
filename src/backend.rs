@@ -14,6 +14,7 @@ use crate::util::{is_earthfile_ref_match, request_failed};
 pub struct Backend {
     pub client: Client,
     pub version: String,
+    pub verbose: bool,
     pub docs: DashMap<Url, Document>,
     pub workspaces: DashMap<String, PathBuf>,
     /// Whether the client can watch the files for the server.
@@ -21,10 +22,11 @@ pub struct Backend {
 }
 
 impl Backend {
-    pub fn new(client: Client, version: String) -> Self {
+    pub fn new(client: Client, version: String, verbose: bool) -> Self {
         Backend {
             client,
             version,
+            verbose,
             docs: Default::default(),
             workspaces: Default::default(),
             can_watch_files: Default::default(),
@@ -119,6 +121,13 @@ impl Backend {
         self.client.log_message(MessageType::WARNING, message.as_ref()).await
     }
 
+    /// Logs a message only in verbose mode.
+    pub async fn debug(&self, message: impl AsRef<str>) {
+        if self.verbose {
+            self.client.log_message(MessageType::LOG, message.as_ref()).await
+        }
+    }
+
     pub async fn info(&self, message: impl AsRef<str>) {
         self.client.log_message(MessageType::INFO, message.as_ref()).await
     }
@@ -156,7 +165,7 @@ impl LanguageServer for Backend {
         } else {
             self.error("no workspace configuration").await;
         }
-        self.info(format!("initialize() run in {:.2?}", now.elapsed())).await;
+        self.debug(format!("initialize() run in {:.2?}", now.elapsed())).await;
         Ok(InitializeResult {
             capabilities: ServerCapabilities {
                 completion_provider: Some(CompletionOptions {
@@ -222,7 +231,7 @@ impl LanguageServer for Backend {
         if self.can_watch_files.load(Ordering::Relaxed) {
             self.watch_files().await;
         }
-        self.info(format!("initialized() run in {:.2?}", now.elapsed())).await;
+        self.debug(format!("initialized() run in {:.2?}", now.elapsed())).await;
     }
 
     async fn shutdown(&self) -> Result<()> {
@@ -235,7 +244,7 @@ impl LanguageServer for Backend {
         let uri = params.text_document.uri;
         self.docs.insert(uri.clone(), Document::open(&params.text_document.text));
         self.publish_diagnostics(vec![uri]).await;
-        self.info(format!("did_open() run in {:.2?}", now.elapsed())).await;
+        self.debug(format!("did_open() run in {:.2?}", now.elapsed())).await;
     }
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
@@ -250,14 +259,14 @@ impl LanguageServer for Backend {
                 }
             }
             if updated {
-                self.info(format!("updated document {uri}")).await;
+                self.debug(format!("updated document {uri}")).await;
             } else {
                 self.docs.insert(uri.to_owned(), Document::open(&change.text));
-                self.info(format!("created document {uri}")).await;
+                self.debug(format!("created document {uri}")).await;
             }
         }
         self.publish_diagnostics(vec![uri]).await;
-        self.info(format!("did_change() run in {:.2?}", now.elapsed())).await;
+        self.debug(format!("did_change() run in {:.2?}", now.elapsed())).await;
     }
 
     async fn did_close(&self, params: DidCloseTextDocumentParams) {
@@ -311,7 +320,7 @@ impl LanguageServer for Backend {
             }
         }
         self.load_workspaces_docs(workspaces).await;
-        self.info(format!("did_change_workspace_folders() run in {:.2?}", now.elapsed())).await;
+        self.debug(format!("did_change_workspace_folders() run in {:.2?}", now.elapsed())).await;
     }
 
     async fn did_change_watched_files(&self, params: DidChangeWatchedFilesParams) {
@@ -332,7 +341,7 @@ impl LanguageServer for Backend {
                         }
                     };
                     self.docs.insert(event.uri.to_owned(), Document::new(&content));
-                    self.info(format!("loaded document {}", event.uri)).await;
+                    self.debug(format!("loaded document {}", event.uri)).await;
                     uris.push(event.uri);
                 }
                 FileChangeType::CHANGED => {
@@ -352,24 +361,24 @@ impl LanguageServer for Backend {
                     } else {
                         self.docs.insert(event.uri.to_owned(), Document::new(&content));
                     }
-                    self.info(format!("(re)loaded document {}", event.uri)).await;
+                    self.debug(format!("(re)loaded document {}", event.uri)).await;
                     uris.push(event.uri);
                 }
                 FileChangeType::DELETED => {
                     self.remove_doc(&event.uri).await;
-                    self.info(format!("removed document {}", event.uri)).await;
+                    self.debug(format!("removed document {}", event.uri)).await;
                 }
                 _ => self.warn(format!("unsupported file change type: {:?}", event.typ)).await,
             }
         }
         self.publish_diagnostics(uris).await;
-        self.info(format!("did_change_watched_files() run in {:.2?}", now.elapsed())).await;
+        self.debug(format!("did_change_watched_files() run in {:.2?}", now.elapsed())).await;
     }
 
     async fn hover(&self, params: HoverParams) -> Result<Option<Hover>> {
         let now = Instant::now();
         let res = crate::commands::hover::hover(self, params);
-        self.info(format!("hover() run in {:.2?}", now.elapsed())).await;
+        self.debug(format!("hover() run in {:.2?}", now.elapsed())).await;
         res
     }
 
@@ -379,7 +388,7 @@ impl LanguageServer for Backend {
     ) -> Result<Option<GotoDefinitionResponse>> {
         let now = Instant::now();
         let res = crate::commands::goto_definition::goto_definition(self, params);
-        self.info(format!("goto_definition() run in {:.2?}", now.elapsed())).await;
+        self.debug(format!("goto_definition() run in {:.2?}", now.elapsed())).await;
         res
     }
 
@@ -391,14 +400,14 @@ impl LanguageServer for Backend {
         // declaration params and reponse are type aliases on the corresponding definition types, so we can just use
         // them as is with our goto_definition implementation
         let res = crate::commands::goto_definition::goto_definition(self, params);
-        self.info(format!("goto_declaration() run in {:.2?}", now.elapsed())).await;
+        self.debug(format!("goto_declaration() run in {:.2?}", now.elapsed())).await;
         res
     }
 
     async fn references(&self, params: ReferenceParams) -> Result<Option<Vec<Location>>> {
         let now = Instant::now();
         let res = crate::commands::references::references(self, params);
-        self.info(format!("references() run in {:.2?}", now.elapsed())).await;
+        self.debug(format!("references() run in {:.2?}", now.elapsed())).await;
         res
     }
 
@@ -408,7 +417,7 @@ impl LanguageServer for Backend {
     ) -> Result<Option<DocumentSymbolResponse>> {
         let now = Instant::now();
         let res = crate::commands::document_symbol::document_symbol(self, params);
-        self.info(format!("document_symbol() run in {:.2?}", now.elapsed())).await;
+        self.debug(format!("document_symbol() run in {:.2?}", now.elapsed())).await;
         res
     }
 
@@ -418,7 +427,7 @@ impl LanguageServer for Backend {
     ) -> Result<Option<Vec<SymbolInformation>>> {
         let now = Instant::now();
         let res = crate::commands::symbol::symbol(self, params);
-        self.info(format!("symbol() run in {:.2?}", now.elapsed())).await;
+        self.debug(format!("symbol() run in {:.2?}", now.elapsed())).await;
         res
     }
 
@@ -428,7 +437,7 @@ impl LanguageServer for Backend {
     ) -> Result<Option<SemanticTokensRangeResult>> {
         let now = Instant::now();
         let res = crate::commands::semantic_tokens::semantic_tokens(self, params);
-        self.info(format!("semantic_tokens() run in {:.2?}", now.elapsed())).await;
+        self.debug(format!("semantic_tokens() run in {:.2?}", now.elapsed())).await;
         res
     }
 
@@ -438,14 +447,14 @@ impl LanguageServer for Backend {
     ) -> Result<Option<SemanticTokensResult>> {
         let now = Instant::now();
         let res = crate::commands::semantic_tokens_full::semantic_tokens_full(self, params);
-        self.info(format!("semantic_tokens_full() run in {:.2?}", now.elapsed())).await;
+        self.debug(format!("semantic_tokens_full() run in {:.2?}", now.elapsed())).await;
         res
     }
 
     async fn completion(&self, params: CompletionParams) -> Result<Option<CompletionResponse>> {
         let now = Instant::now();
         let res = crate::commands::completion::completion(self, params);
-        self.info(format!("completion() run in {:.2?}", now.elapsed())).await;
+        self.debug(format!("completion() run in {:.2?}", now.elapsed())).await;
         res
     }
 }
