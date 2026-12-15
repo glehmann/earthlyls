@@ -65,6 +65,15 @@ impl Backend {
         }
     }
 
+    pub async fn remove_doc(&self, uri: &Url) {
+        if let Some((uri, doc)) = self.docs.remove(uri) {
+            // clear the diagnostics the client still displays for that document
+            if !doc.diagnostics.is_empty() {
+                self.client.publish_diagnostics(uri, Vec::new(), None).await;
+            }
+        }
+    }
+
     pub async fn error(&self, message: impl AsRef<str>) {
         self.client.log_message(MessageType::ERROR, message.as_ref()).await
     }
@@ -204,9 +213,19 @@ impl LanguageServer for Backend {
     }
 
     async fn did_close(&self, params: DidCloseTextDocumentParams) {
-        if let Some(mut doc) = self.docs.get_mut(&params.text_document.uri) {
-            doc.is_open = false
-        };
+        // the editor may close a document without saving it: the file on the disk is then the
+        // right content. A document that is not a file, or no longer exists, goes away.
+        let uri = params.text_document.uri;
+        match uri.to_file_path().ok().and_then(|path| std::fs::read_to_string(path).ok()) {
+            Some(text) => {
+                if let Some(mut doc) = self.docs.get_mut(&uri) {
+                    doc.full_update(&text);
+                    doc.is_open = false;
+                }
+                self.publish_diagnostics(vec![uri]).await;
+            }
+            None => self.remove_doc(&uri).await,
+        }
     }
 
     async fn did_change_watched_files(&self, params: DidChangeWatchedFilesParams) {
@@ -251,12 +270,7 @@ impl LanguageServer for Backend {
                     uris.push(event.uri);
                 }
                 FileChangeType::DELETED => {
-                    if let Some((uri, doc)) = self.docs.remove(&event.uri) {
-                        // clear the diagnostics the client still displays for that document
-                        if !doc.diagnostics.is_empty() {
-                            self.client.publish_diagnostics(uri, Vec::new(), None).await;
-                        }
-                    }
+                    self.remove_doc(&event.uri).await;
                     self.info(format!("removed document {}", event.uri)).await;
                 }
                 _ => self.warn(format!("unsupported file change type: {:?}", event.typ)).await,
