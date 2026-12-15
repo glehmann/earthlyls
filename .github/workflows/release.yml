@@ -120,7 +120,7 @@ jobs:
             rust: stable
             target: s390x-unknown-linux-gnu
           - build: macos-amd64
-            os: macos-latest
+            os: macos-15-intel
             rust: stable
             target: x86_64-apple-darwin
           - build: macos-arm64
