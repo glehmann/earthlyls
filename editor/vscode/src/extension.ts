@@ -1,6 +1,6 @@
 import * as path from 'path';
 import * as process from 'process';
-import { workspace, ExtensionContext } from 'vscode';
+import { ExtensionContext } from 'vscode';
 
 import {
   LanguageClient,
@@ -30,9 +30,6 @@ export function activate(context: ExtensionContext) {
 
   const clientOptions: LanguageClientOptions = {
     documentSelector: [{ scheme: 'file', language: 'earthfile' }],
-    synchronize: {
-      fileEvents: workspace.createFileSystemWatcher('**/Earthfile')
-    }
   };
 
   client = new LanguageClient(

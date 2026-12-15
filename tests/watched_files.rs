@@ -116,3 +116,12 @@ async fn should_react_to_deleted_notification() {
     assert_eq!(res.len(), 2);
     // panic!("Don’t panic!");
 }
+
+#[tokio::test]
+async fn should_ask_to_watch_the_earthfiles() {
+    let mut ctx = TestContext::new("simple");
+    ctx.initialize().await;
+    let registrations = ctx.registrations().await;
+    assert_eq!(registrations.len(), 1);
+    assert_eq!(registrations[0].method, "workspace/didChangeWatchedFiles");
+}

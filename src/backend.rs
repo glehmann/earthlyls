@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use dashmap::{mapref::one::Ref, DashMap};
@@ -15,11 +16,19 @@ pub struct Backend {
     pub version: String,
     pub docs: DashMap<Url, Document>,
     pub workspaces: DashMap<String, PathBuf>,
+    /// Whether the client can watch the files for the server.
+    pub can_watch_files: AtomicBool,
 }
 
 impl Backend {
     pub fn new(client: Client, version: String) -> Self {
-        Backend { client, version, docs: Default::default(), workspaces: Default::default() }
+        Backend {
+            client,
+            version,
+            docs: Default::default(),
+            workspaces: Default::default(),
+            can_watch_files: Default::default(),
+        }
     }
 
     /// Loads the documents of the given workspaces, and publishes their diagnostics.
@@ -74,6 +83,25 @@ impl Backend {
         }
     }
 
+    /// Asks the client to notify the server of the changes of the Earthfiles, including the ones
+    /// made outside of the editor.
+    async fn watch_files(&self) {
+        let options = DidChangeWatchedFilesRegistrationOptions {
+            watchers: vec![FileSystemWatcher {
+                glob_pattern: GlobPattern::String("**/Earthfile".into()),
+                kind: None,
+            }],
+        };
+        let registration = Registration {
+            id: "earthfiles".into(),
+            method: "workspace/didChangeWatchedFiles".into(),
+            register_options: serde_json::to_value(options).ok(),
+        };
+        if let Err(e) = self.client.register_capability(vec![registration]).await {
+            self.error(format!("can't watch the Earthfiles: {e}")).await;
+        }
+    }
+
     pub async fn remove_doc(&self, uri: &Url) {
         if let Some((uri, doc)) = self.docs.remove(uri) {
             // clear the diagnostics the client still displays for that document
@@ -100,6 +128,12 @@ impl Backend {
 impl LanguageServer for Backend {
     async fn initialize(&self, params: InitializeParams) -> Result<InitializeResult> {
         let now = Instant::now();
+        let can_watch_files = params
+            .capabilities
+            .workspace
+            .and_then(|w| w.did_change_watched_files)
+            .and_then(|w| w.dynamic_registration);
+        self.can_watch_files.store(can_watch_files == Some(true), Ordering::Relaxed);
         // store the workspaces locations
         if let Some(workspaces) = params.workspace_folders {
             for workspace in workspaces {
@@ -185,6 +219,9 @@ impl LanguageServer for Backend {
         let workspaces =
             self.workspaces.iter().map(|i| (i.key().clone(), i.value().clone())).collect();
         self.load_workspaces_docs(workspaces).await;
+        if self.can_watch_files.load(Ordering::Relaxed) {
+            self.watch_files().await;
+        }
         self.info(format!("initialized() run in {:.2?}", now.elapsed())).await;
     }
 

@@ -11,7 +11,9 @@ use fs_extra::dir::CopyOptions;
 use temp_dir::TempDir;
 use tokio::io::{duplex, AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, DuplexStream};
 use tower_lsp::lsp_types::notification::Notification;
-use tower_lsp::lsp_types::{InitializedParams, Url, WorkspaceFolder};
+use tower_lsp::lsp_types::{
+    InitializedParams, Registration, RegistrationParams, Url, WorkspaceFolder,
+};
 use tower_lsp::{jsonrpc, lsp_types, lsp_types::request::Request, LspService, Server};
 
 use earthlyls::backend::Backend;
@@ -27,6 +29,7 @@ pub struct TestContext {
     pub _server: tokio::task::JoinHandle<()>,
     pub request_id: i64,
     pub workspace: TempDir,
+    pub registrations: Vec<Registration>,
 }
 
 impl TestContext {
@@ -47,7 +50,14 @@ impl TestContext {
                 .unwrap();
         }
 
-        Self { request_tx, response_rx, _server: server, request_id: 0, workspace }
+        Self {
+            request_tx,
+            response_rx,
+            _server: server,
+            request_id: 0,
+            workspace,
+            registrations: Vec::new(),
+        }
     }
 
     pub fn doc_uri(&self, path: &str) -> Url {
@@ -61,7 +71,9 @@ impl TestContext {
         self.request_tx.write_all(encode_message(None, &content).as_bytes()).await.unwrap();
     }
 
-    pub async fn response<R: std::fmt::Debug + serde::de::DeserializeOwned>(&mut self) -> R {
+    /// Reads the next message of the server, skipping the log messages. Answers the requests of the
+    /// server, and records the registrations they ask for.
+    async fn read(&mut self) -> String {
         loop {
             // first line is the content length header
             let mut clh = String::new();
@@ -81,6 +93,16 @@ impl TestContext {
             std::io::stderr().flush().unwrap();
             // skip log messages
             if content.contains("window/logMessage") {
+                continue;
+            }
+            return content;
+        }
+    }
+
+    pub async fn response<R: std::fmt::Debug + serde::de::DeserializeOwned>(&mut self) -> R {
+        loop {
+            let content = self.read().await;
+            if self.answer(&content).await {
                 continue;
             }
             let response = serde_json::from_str::<jsonrpc::Response>(&content).unwrap();
@@ -102,32 +124,43 @@ impl TestContext {
         self.response().await
     }
 
+    /// Receives the next notification of the server.
     pub async fn recv<R: std::fmt::Debug + serde::de::DeserializeOwned>(&mut self) -> R {
         loop {
-            // first line is the content length header
-            let mut clh = String::new();
-            self.response_rx.read_line(&mut clh).await.unwrap();
-            if !clh.starts_with("Content-Length") {
-                panic!("missing content length header");
-            }
-            let length =
-                clh.trim_start_matches("Content-Length: ").trim().parse::<usize>().unwrap();
-            // next line is just a blank line
-            self.response_rx.read_line(&mut clh).await.unwrap();
-            // then the message, of the size given by the content length header
-            let mut content = vec![0; length];
-            self.response_rx.read_exact(&mut content).await.unwrap();
-            let content = String::from_utf8(content).unwrap();
-            eprintln!("received: {content}");
-            std::io::stderr().flush().unwrap();
-            // skip log messages
-            if content.contains("window/logMessage") {
+            let content = self.read().await;
+            if self.answer(&content).await {
                 continue;
             }
-            let response = serde_json::from_str::<jsonrpc::Request>(&content).unwrap();
-            let (_method, _id, params) = response.into_parts();
+            let notification = serde_json::from_str::<jsonrpc::Request>(&content).unwrap();
+            let (_method, _id, params) = notification.into_parts();
             return serde_json::from_value(params.unwrap()).unwrap();
         }
+    }
+
+    /// Waits for the server to register a capability, and returns its registrations.
+    pub async fn registrations(&mut self) -> Vec<Registration> {
+        while self.registrations.is_empty() {
+            let content = self.read().await;
+            self.answer(&content).await;
+        }
+        std::mem::take(&mut self.registrations)
+    }
+
+    /// Sends an empty result to a request of the server, and tells whether the message was one.
+    async fn answer(&mut self, content: &str) -> bool {
+        let message: serde_json::Value = serde_json::from_str(content).unwrap();
+        let (Some(id), Some(method)) = (message.get("id"), message.get("method")) else {
+            return false;
+        };
+        if method == "client/registerCapability" {
+            let params: RegistrationParams =
+                serde_json::from_value(message["params"].clone()).unwrap();
+            self.registrations.extend(params.registrations);
+        }
+        let response = serde_json::json!({"jsonrpc": "2.0", "id": id, "result": null});
+        let content = serde_json::to_string(&response).unwrap();
+        self.request_tx.write_all(encode_message(None, &content).as_bytes()).await.unwrap();
+        true
     }
 
     pub async fn notify<N: Notification>(&mut self, params: N::Params) {
