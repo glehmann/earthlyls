@@ -191,7 +191,6 @@ pub fn compute_semantic_tokens(
     let mut res = Vec::new();
     let mut previous = Position { line: 0, character: 0 };
     for (r, t) in consecutive {
-        // eprintln!("{}:{}->{}:{} {t}", r.start.line, r.start.character, r.end.line, r.end.character);
         let length = r.end.character - r.start.character;
         res.push(SemanticToken {
             delta_line: r.start.line - previous.line,

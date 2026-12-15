@@ -82,7 +82,6 @@ mod tests {
         };
         let input = vec![r1, r2, r3];
         let res = drop_nested(input.into_iter()).collect::<Vec<_>>();
-        dbg!(&res);
         assert_eq!(res, vec![r1, r3]);
     }
 }

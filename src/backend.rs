@@ -4,13 +4,11 @@ use std::time::Instant;
 use dashmap::{mapref::one::Ref, DashMap};
 use tower_lsp::lsp_types::request::{GotoDeclarationParams, GotoDeclarationResponse};
 use tower_lsp::{jsonrpc::Result, lsp_types::*, Client, LanguageServer};
-use tree_sitter::Parser;
 
 use crate::document::Document;
 use crate::error::{self, GlobResultExt, IOResultExt};
 use crate::util::{is_earthfile_ref_match, request_failed};
 
-// #[derive(Debug)]
 pub struct Backend {
     pub client: Client,
     pub version: String,
@@ -20,10 +18,6 @@ pub struct Backend {
 
 impl Backend {
     pub fn new(client: Client, version: String) -> Self {
-        let mut parser = Parser::new();
-        parser
-            .set_language(&tree_sitter_earthfile::language())
-            .expect("Unable to load the earthfile language");
         Backend { client, version, docs: Default::default(), workspaces: Default::default() }
     }
 
@@ -101,8 +95,6 @@ impl LanguageServer for Backend {
                 root.to_file_path()
                     .map_err(|_| request_failed("can't compute the earthfile path"))?,
             );
-        // } else if let Some(root) = params.root_path {
-        //     self.workspaces.insert("default".into(), PathBuf::from_str(&root).unwrap());
         } else {
             self.error("no workspace configuration").await;
         }
@@ -144,8 +136,6 @@ impl LanguageServer for Backend {
                 text_document_sync: Some(TextDocumentSyncCapability::Options(
                     TextDocumentSyncOptions {
                         change: Some(TextDocumentSyncKind::INCREMENTAL),
-                        // will_save: Some(true),
-                        // save: Some(TextDocumentSyncSaveOptions::Supported(true)),
                         ..Default::default()
                     },
                 )),
@@ -173,7 +163,7 @@ impl LanguageServer for Backend {
     }
 
     async fn shutdown(&self) -> Result<()> {
-        self.info("earthlyls is shuting down!").await;
+        self.info("earthlyls is shutting down!").await;
         Ok(())
     }
 

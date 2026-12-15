@@ -13,8 +13,6 @@ pub enum EarthlylsError {
     #[error(transparent)]
     Glob(#[from] glob::GlobError),
 
-    // #[error("IO error: {0}")]
-    // Io(#[from] std::io::Error),
     #[error("{path}: {source}")]
     PathIo { path: PathBuf, source: io::Error },
 
