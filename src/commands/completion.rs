@@ -20,10 +20,8 @@ pub fn completion(
     let mut cursor = root_node.walk();
     while cursor.goto_first_child_for_point(pos).is_some() {}
     let mut node = cursor.node();
-    dbg!(node.grammar_name());
     while !node.is_named() && node.parent().is_some() {
         node = node.parent().unwrap();
-        dbg!(node.grammar_name());
     }
     let keyword_res = Ok(Some(CompletionResponse::Array(
         COMMAND_KEYWORDS
