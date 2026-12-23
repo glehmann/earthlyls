@@ -18,6 +18,21 @@ A fast language server for the `Earthfile` of [earthbuild], the maintained fork 
 * watch file changes
 * workspace symbol
 
+## Running another earthlyls
+
+The extension runs the `earthlyls` it ships with. On a platform without one, it runs `earthlyls` from the `PATH`:
+install it with `cargo install earthlyls`, or from [earthlyls’ releases](https://github.com/glehmann/earthlyls/releases).
+
+To run another binary, like one you built, set its path in `earthlyls.server.path`:
+
+```json
+"earthlyls.server.path": "/home/me/src/earthlyls/target/debug/earthlyls",
+"earthlyls.server.args": ["--verbose"]
+```
+
+With `--verbose`, the **earthlyls** output shows the time of each request. The server restarts when these settings
+change. To restart it yourself, run **earthlyls: Restart the server** from the Command Palette.
+
 ## Performance
 
 How fast?

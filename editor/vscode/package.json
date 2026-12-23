@@ -28,26 +28,62 @@
 		"onLanguage:earthfile",
 		"workspaceContains:Earthfile"
 	],
-	"main": "./out/extension",
+	"extensionKind": [
+		"workspace"
+	],
+	"main": "./dist/extension.js",
+	"contributes": {
+		"configuration": {
+			"title": "earthlyls",
+			"properties": {
+				"earthlyls.server.path": {
+					"type": "string",
+					"default": "",
+					"markdownDescription": "The command running the server: `earthlyls`, or a command running it. By default, the binary of the extension, else `earthlyls` from the `PATH`."
+				},
+				"earthlyls.server.args": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"default": [],
+					"markdownDescription": "The arguments of the server command, like `[\"--verbose\"]`."
+				},
+				"earthlyls.trace.server": {
+					"type": "string",
+					"enum": [
+						"off",
+						"messages",
+						"verbose"
+					],
+					"default": "off",
+					"description": "Log the messages between VS Code and the server."
+				}
+			}
+		},
+		"commands": [
+			{
+				"command": "earthlyls.restart",
+				"title": "Restart the server",
+				"category": "earthlyls"
+			}
+		]
+	},
 	"scripts": {
-		"vscode:prepublish": "npm run compile",
-		"compile": "tsc -b",
-		"watch": "tsc -b -w",
-		"lint": "eslint ./src --ext .ts,.tsx"
+		"vscode:prepublish": "npm run build",
+		"build": "tsc --noEmit && node esbuild.mjs",
+		"test": "npm run build && node test/run.mjs"
 	},
 	"dependencies": {
 		"vscode-languageclient": "^9.0.1"
 	},
 	"devDependencies": {
-		"@types/mocha": "^10.0.6",
-		"@types/node": "^18.14.6",
-		"@types/vscode": "^1.75.1",
-		"@typescript-eslint/eslint-plugin": "^7.1.0",
-		"@typescript-eslint/parser": "^7.1.0",
-		"@vscode/test-electron": "^2.3.9",
+		"@types/node": "^20.0.0",
+		"@types/vscode": "~1.75.0",
+		"@vscode/test-electron": "^3.1.0",
 		"@vscode/vsce": "^4.1.1",
-		"eslint": "^8.57.0",
-		"mocha": "^10.3.0",
-		"typescript": "^5.3.3"
+		"esbuild": "^0.28.2",
+		"ovsx": "^1.5.0",
+		"typescript": "^7.0.2"
 	}
 }

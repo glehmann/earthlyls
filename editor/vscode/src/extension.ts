@@ -1,49 +1,53 @@
-import * as path from 'path';
-import * as process from 'process';
-import { ExtensionContext } from 'vscode';
+import * as fs from "fs";
+import * as path from "path";
+import { commands, ExtensionContext, window, workspace } from "vscode";
+import { LanguageClient, ServerOptions } from "vscode-languageclient/node";
 
-import {
-  LanguageClient,
-  LanguageClientOptions,
-  ServerOptions,
-} from 'vscode-languageclient/node';
+let client: LanguageClient | undefined;
 
-let client: LanguageClient;
-
-export function activate(context: ExtensionContext) {
-  let baseName: string;
-  const plat = `${process.platform}-${process.arch}`;
-  if (plat == "darwin-arm64") {
-    baseName = "earthlyls-macos-arm64";
-  } else if (plat == "darwin-x64") {
-    baseName = "earthlyls-macos-amd64";
-  } else if (plat == "linux-x64") {
-    baseName = "earthlyls-linux-amd64";
-  } else if (plat == "win32-x64") {
-    baseName = "earthlyls-windows-amd64.exe";
-  } else {
-    throw new Error(`unsupported platform: ${plat}`);
-  }
-  const serverOptions: ServerOptions = {
-    command: path.join(context.extensionPath, "server", baseName),
-  };
-
-  const clientOptions: LanguageClientOptions = {
-    documentSelector: [{ scheme: 'file', language: 'earthfile' }],
-  };
-
-  client = new LanguageClient(
-    'earthlyls',
-    'Earthly Language Server',
-    serverOptions,
-    clientOptions
-  );
-  client.start();
+/** The command running the server: the one of the settings, else the binary of the extension, else earthlyls. */
+function server(context: ExtensionContext): ServerOptions {
+  const config = workspace.getConfiguration("earthlyls");
+  const bundled = context.asAbsolutePath(path.join("server", process.platform === "win32" ? "earthlyls.exe" : "earthlyls"));
+  const command = config.get<string>("server.path") || (fs.existsSync(bundled) ? bundled : "earthlyls");
+  return { command, args: config.get<string[]>("server.args", []) };
 }
 
-export function deactivate(): Thenable<void> | undefined {
-  if (!client) {
-    return undefined;
+async function start(context: ExtensionContext): Promise<void> {
+  const options = server(context);
+  client = new LanguageClient("earthlyls", "earthlyls", options, {
+    documentSelector: [{ scheme: "file", language: "earthfile" }],
+  });
+  try {
+    await client.start();
+  } catch (e) {
+    const command = "command" in options ? options.command : "";
+    window.showErrorMessage(`earthlyls can't start ${command}: ${e}. See the setting earthlyls.server.path.`);
   }
-  return client.stop();
+}
+
+/** Stop the server, if it runs: one that failed to start throws when stopped. */
+async function stop(): Promise<void> {
+  await client?.stop().catch(() => undefined);
+}
+
+async function restart(context: ExtensionContext): Promise<void> {
+  await stop();
+  await start(context);
+}
+
+export async function activate(context: ExtensionContext): Promise<void> {
+  context.subscriptions.push(
+    commands.registerCommand("earthlyls.restart", () => restart(context)),
+    workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("earthlyls")) {
+        void restart(context);
+      }
+    }),
+  );
+  await start(context);
+}
+
+export function deactivate(): Promise<void> {
+  return stop();
 }

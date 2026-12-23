@@ -22,7 +22,10 @@ A fast language server for the `Earthfile` of [earthbuild], the maintained fork 
 
 ### Visual Studio Code
 
-The `earthlyls` extension for Visual Studio Code is available in the [marketplace](https://marketplace.visualstudio.com/items?itemName=glehmann.earthlyls).
+Install the `earthlyls` extension from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=glehmann.earthlyls),
+or from [Open VSX](https://open-vsx.org/extension/glehmann/earthlyls) in VSCodium and the other editors that use it.
+The extension ships the `earthlyls` binary of your platform. On a platform without one, it runs `earthlyls` from the
+`PATH`: [install it](INSTALL.md) first.
 
 ### neovim
 

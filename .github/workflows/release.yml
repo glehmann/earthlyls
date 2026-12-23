@@ -63,6 +63,10 @@ jobs:
             echo "version does not match Cargo.toml" >&2
             exit 1
           fi
+          if ! grep -q "\"version\": \"$VERSION\"" editor/vscode/package.json; then
+            echo "version does not match editor/vscode/package.json" >&2
+            exit 1
+          fi
       - name: Create GitHub release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -131,6 +135,10 @@ jobs:
             os: windows-latest
             rust: stable
             target: x86_64-pc-windows-msvc
+          - build: windows-arm64
+            os: windows-11-arm
+            rust: stable
+            target: aarch64-pc-windows-msvc
     steps:
     - name: Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -175,18 +183,18 @@ jobs:
       shell: bash
       run: |
         ${{ env.CARGO }} build --verbose --release ${{ env.TARGET_FLAGS }}
-        if [ "${{ matrix.os }}" = "windows-latest" ]; then
+        if [ "$RUNNER_OS" = "Windows" ]; then
           bin="target/${{ matrix.target }}/release/earthlyls.exe"
         else
           bin="target/${{ matrix.target }}/release/earthlyls"
         fi
         echo "BIN=$bin" >> $GITHUB_ENV
 
+    # the binary, for the VS Code extensions
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: contains(fromJSON('["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-musl", "x86_64-pc-windows-msvc"]'), matrix.target)
       with:
         name: ${{ matrix.target }}
-        path: "${{ env.TARGET_DIR }}/release/earthlyls*"
+        path: ${{ env.BIN }}
         retention-days: 1
 
     - name: Determine archive name
@@ -203,7 +211,7 @@ jobs:
 
     - name: Build archive (Windows)
       shell: bash
-      if: matrix.os == 'windows-latest'
+      if: runner.os == 'Windows'
       run: |
         7z a "$ARCHIVE.zip" "$ARCHIVE"
         certutil -hashfile "$ARCHIVE.zip" SHA256 > "$ARCHIVE.zip.sha256"
@@ -212,7 +220,7 @@ jobs:
 
     - name: Build archive (Unix)
       shell: bash
-      if: matrix.os != 'windows-latest'
+      if: runner.os != 'Windows'
       run: |
         tar czf "$ARCHIVE.tar.gz" "$ARCHIVE"
         shasum -a 256 "$ARCHIVE.tar.gz" > "$ARCHIVE.tar.gz.sha256"
@@ -226,11 +234,13 @@ jobs:
       run: |
         gh release upload "$VERSION" "$ASSET" "$ASSET_SUM"
 
+  # One VS Code extension by platform, with its binary, and a universal one
+  # without, which runs earthlyls from the PATH. The Marketplace trusts this
+  # workflow to publish them, so the job needs no token for it.
   vscode-extension:
-    runs-on: ubuntu-latest
+    name: vscode-extension
     needs: [build-release, create-release]
-    # The Marketplace trusts this workflow to publish the extension, so the
-    # job needs no token: it gets a short-lived one from GitHub.
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
@@ -242,34 +252,61 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: aarch64-apple-darwin
-      - run: mv earthlyls ./editor/vscode/server/earthlyls-macos-arm64
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: x86_64-apple-darwin
-      - run: mv earthlyls ./editor/vscode/server/earthlyls-macos-amd64
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: x86_64-unknown-linux-musl
-      - run: mv earthlyls ./editor/vscode/server/earthlyls-linux-amd64
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: x86_64-pc-windows-msvc
-      - run: mv earthlyls.exe ./editor/vscode/server/earthlyls-windows-amd64.exe
+          path: binaries
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           package-manager-cache: false
-      - run: |
-          cd editor/vscode
-          chmod a+x server/*
+      - name: Package the extensions
+        working-directory: editor/vscode
+        shell: bash
+        run: |
           npm ci
-          npx vsce package
+          # the platform of VS Code, and the target of its binary, if any
+          package() {
+            rm -rf server
+            if [ -z "$2" ]; then
+              npx vsce package -o "earthlyls-$VERSION.vsix"
+              return
+            fi
+            mkdir server
+            cp ../../binaries/$2/earthlyls* server/
+            chmod a+x server/*
+            npx vsce package --target "$1" -o "earthlyls-$1-$VERSION.vsix"
+          }
+          package linux-x64 x86_64-unknown-linux-musl
+          package alpine-x64 x86_64-unknown-linux-musl
+          package linux-arm64 aarch64-unknown-linux-musl
+          package alpine-arm64 aarch64-unknown-linux-musl
+          package linux-armhf arm-unknown-linux-musleabihf
+          package darwin-x64 x86_64-apple-darwin
+          package darwin-arm64 aarch64-apple-darwin
+          package win32-x64 x86_64-pc-windows-msvc
+          package win32-arm64 aarch64-pc-windows-msvc
+          package universal ""
           shasum -a 256 *.vsix > "earthlyls-$VERSION.vsix.sha256"
-          npx vsce publish --oidc -i *.vsix
-      - name: Upload release archive
+      # Before the publishing, so that a failure doesn't leave the release
+      # without them.
+      - name: Upload the extensions
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
+        run: gh release upload "$VERSION" editor/vscode/*.vsix*
+      - name: Publish to the Marketplace
+        working-directory: editor/vscode
+        run: npx vsce publish --oidc --packagePath *.vsix
+      # The extensions of VSCodium and other editors. Open VSX trusts this
+      # workflow to publish them, but only once the extension exists there:
+      # the first release publishes it with the token of the OVSX_PAT secret,
+      # to remove afterwards.
+      - name: Publish to Open VSX
+        working-directory: editor/vscode
+        shell: bash
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: |
-          gh release upload "$VERSION" editor/vscode/*.vsix*
+          if [ -n "$OVSX_PAT" ]; then
+            npx ovsx publish --packagePath *.vsix
+          else
+            npx ovsx publish --trusted-publishing --packagePath *.vsix
+          fi
